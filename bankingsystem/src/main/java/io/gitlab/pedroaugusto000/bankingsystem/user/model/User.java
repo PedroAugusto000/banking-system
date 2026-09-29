@@ -39,6 +39,9 @@ public class User {
     @Column(name = "updated_at")
     private Instant updatedAt;
 
+    @Column(name = "token_version", nullable = false)
+    private Integer tokenVersion = 0;
+
     public User() {}
 
     // Question to generate constructor: "What this object need to born valid?"
@@ -80,5 +83,13 @@ public class User {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    public Integer getTokenVersion() {
+        return tokenVersion;
+    }
+
+    private void invalidateSessions() {
+        this.tokenVersion++;
     }
 }
