@@ -44,7 +44,7 @@ public class User {
     @Column(name = "token_version", nullable = false)
     private Integer tokenVersion = 0;
 
-    public User() {}
+    protected User() {}
 
     // Question to generate constructor: "What this object need to born valid?"
     public User(String cpf, String name, String email, String passwordHash) {
