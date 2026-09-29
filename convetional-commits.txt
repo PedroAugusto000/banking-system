@@ -1,0 +1,11 @@
+feat: Nova funcionalidade
+fix: Correção de bug
+refactor: Refatoração, muda o código sem mudar comportamento
+chore: Tarefas de manutenção que não são funcionalidades
+docs: Documentação
+style: Formatação/estilo sem alterar lógica
+test: Criação/alteração de testes
+build: Mudanças no sistema de build/dependências
+ci: Mudanças em CI/CD
+perf: Melhoria de performance
+revert: Desfaz um commit anterior
