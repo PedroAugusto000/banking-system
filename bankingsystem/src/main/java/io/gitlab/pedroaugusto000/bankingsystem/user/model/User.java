@@ -1,0 +1,84 @@
+package io.gitlab.pedroaugusto000.bankingsystem.user.model;
+
+import io.gitlab.pedroaugusto000.bankingsystem.user.model.enums.Status;
+import jakarta.persistence.*;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.LastModifiedDate;
+
+import java.time.Instant;
+import java.util.UUID;
+
+@Entity
+public class User {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+
+    @Column(length = 11, nullable = false, unique = true)
+    private String cpf;
+
+    @Column(length = 150, nullable = false)
+    private String name;
+
+    @Column(length = 100, nullable = false, unique = true)
+    private String email;
+
+    @Column(length = 32, nullable = false)
+    private String passwordHash;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private Status status;
+
+    @CreatedDate
+    @Column(name = "created_at")
+    private Instant createdAt;
+
+    @LastModifiedDate
+    @Column(name = "updated_at")
+    private Instant updatedAt;
+
+    public User() {}
+
+    // Question to generate constructor: "What this object need to born valid?"
+    public User(String cpf, String name, String email, String passwordHash) {
+        this.cpf = cpf;
+        this.name = name;
+        this.email = email;
+        this.passwordHash = passwordHash;
+        this.status = Status.PENDING_VERIFICATION;
+    }
+
+    public UUID getId() {
+        return id;
+    }
+
+    public String getCpf() {
+        return cpf;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public Status getStatus() {
+        return status;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+}
