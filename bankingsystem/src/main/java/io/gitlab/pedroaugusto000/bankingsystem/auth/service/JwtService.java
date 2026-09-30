@@ -55,4 +55,12 @@ public class JwtService {
                 .withExpiresAt(Date.from(Instant.now().plusSeconds(expiration)))
                 .sign(algorithm());
     }
+
+    public long getAccessTokenExpirationSeconds() {
+        return accessTokenExpirationSeconds;
+    }
+
+    public long getRefreshTokenExpirationSeconds() {
+        return refreshTokenExpirationSeconds;
+    }
 }
