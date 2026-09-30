@@ -35,6 +35,7 @@ public class DevDataSeeder implements CommandLineRunner {
             "usertest@gmail.com",
             passwordEncoder.encode("1411")
         );
+        user.activate();
 
         userRepository.save(user);
 

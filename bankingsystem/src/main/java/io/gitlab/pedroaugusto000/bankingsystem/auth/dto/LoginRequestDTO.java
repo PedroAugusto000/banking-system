@@ -1,6 +1,6 @@
 package io.gitlab.pedroaugusto000.bankingsystem.auth.dto;
 
-public record LoginRequestDTO (
+public record LoginRequestDTO(
         String cpf,
-        String senha
-){}
+        String password
+) {}

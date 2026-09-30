@@ -80,6 +80,14 @@ public class User {
         return status;
     }
 
+    public void setStatus(Status status) {
+        this.status = status;
+    }
+
+    public void activate() {
+        this.status = Status.ACTIVE;
+    }
+
     public Instant getCreatedAt() {
         return createdAt;
     }

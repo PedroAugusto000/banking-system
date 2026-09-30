@@ -27,7 +27,7 @@ public class CustomUserDetailsService implements UserDetailsService {
     public UserDetails loadUserByUsername(String cpf) throws UsernameNotFoundException {
         User user = userRepository.findByCpf(cpf).orElseThrow(() -> new UsernameNotFoundException("Invalid credentials."));
         UserSecurityState userSecurityState = securityStateRepository.findById(user.getId()).orElse(null);
-        Instant lockedUntil = userSecurityState.getLockedUntil();
+        Instant lockedUntil = userSecurityState != null ? userSecurityState.getLockedUntil() : null;
 
         CustomUserDetails customUserDetails = new CustomUserDetails(
                 user.getId(),
@@ -45,7 +45,7 @@ public class CustomUserDetailsService implements UserDetailsService {
         User user = userRepository.findById(userId).orElseThrow(() -> new UsernameNotFoundException("Invalid credentials."));
 
         UserSecurityState userSecurityState = securityStateRepository.findById(user.getId()).orElse(null);
-        Instant lockedUntil = userSecurityState.getLockedUntil();
+        Instant lockedUntil = userSecurityState != null ? userSecurityState.getLockedUntil() : null;
 
         CustomUserDetails customUserDetails = new CustomUserDetails(
                 user.getId(),
