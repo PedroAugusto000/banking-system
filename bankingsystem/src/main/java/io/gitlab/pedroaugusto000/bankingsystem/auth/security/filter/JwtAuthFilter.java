@@ -4,7 +4,7 @@ import com.auth0.jwt.exceptions.JWTVerificationException;
 import com.auth0.jwt.interfaces.DecodedJWT;
 import io.gitlab.pedroaugusto000.bankingsystem.auth.security.CustomUserDetails;
 import io.gitlab.pedroaugusto000.bankingsystem.auth.security.CustomUserDetailsService;
-import io.gitlab.pedroaugusto000.bankingsystem.auth.security.JwtService;
+import io.gitlab.pedroaugusto000.bankingsystem.auth.service.JwtService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;

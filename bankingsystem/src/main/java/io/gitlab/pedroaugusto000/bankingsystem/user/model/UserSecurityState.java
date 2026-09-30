@@ -7,7 +7,8 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 import java.time.Instant;
 import java.util.UUID;
 
-@Entity(name = "user_security_state")
+@Entity
+@Table(name = "user_security_state")
 @EntityListeners(AuditingEntityListener.class)
 public class UserSecurityState {
 

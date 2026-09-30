@@ -1,4 +1,4 @@
-package io.gitlab.pedroaugusto000.bankingsystem.auth.security;
+package io.gitlab.pedroaugusto000.bankingsystem.auth.service;
 
 import com.auth0.jwt.JWT;
 import com.auth0.jwt.algorithms.Algorithm;

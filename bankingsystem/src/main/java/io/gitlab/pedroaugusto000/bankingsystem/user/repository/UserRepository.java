@@ -11,4 +11,6 @@ import java.util.UUID;
 public interface UserRepository extends JpaRepository<User, UUID> {
 
     Optional<User> findByCpf(String cpf);
+
+    boolean existsByCpf(String cpf);
 }
