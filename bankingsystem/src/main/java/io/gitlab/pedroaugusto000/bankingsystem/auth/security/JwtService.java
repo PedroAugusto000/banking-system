@@ -24,7 +24,7 @@ public class JwtService {
 
     private final static String TOKEN_TYPE = "type";
     private final static String ACCESS_TOKEN = "ACCESS";
-    private final static String REFRESH_TOKEN = "ACCESS";
+    private final static String REFRESH_TOKEN = "REFRESH";
 
     private Algorithm algorithm() {
         return Algorithm.HMAC256(secret);
