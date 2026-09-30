@@ -94,4 +94,8 @@ public class User {
     private void invalidateSessions() {
         this.tokenVersion++;
     }
+
+    public String getPasswordHash() {
+        return passwordHash;
+    }
 }

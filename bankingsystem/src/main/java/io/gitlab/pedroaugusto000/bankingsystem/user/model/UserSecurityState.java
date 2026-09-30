@@ -35,4 +35,8 @@ public class UserSecurityState {
     public UserSecurityState(User user) {
         this.user = user;
     }
+
+    public Instant getLockedUntil() {
+        return lockedUntil;
+    }
 }
