@@ -11,6 +11,7 @@ import java.util.UUID;
 
 @Entity
 @EntityListeners(AuditingEntityListener.class)
+@Table(name = "users")
 public class User {
 
     @Id
@@ -26,7 +27,7 @@ public class User {
     @Column(length = 100, nullable = false, unique = true)
     private String email;
 
-    @Column(length = 32, nullable = false)
+    @Column(length = 100, nullable = false)
     private String passwordHash;
 
     @Enumerated(EnumType.STRING)
