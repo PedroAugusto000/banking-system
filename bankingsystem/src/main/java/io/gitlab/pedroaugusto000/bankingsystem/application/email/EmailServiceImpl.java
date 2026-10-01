@@ -21,6 +21,8 @@ public class EmailServiceImpl implements EmailService{
             message.setSubject(subject);
             message.setText(body);
             message.setFrom("noreply@bankinhsystem.com");
+
+            mailSender.send(message);
         } catch (MailException e) {
             throw new SendEmailException();
         }
