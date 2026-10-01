@@ -10,6 +10,5 @@ public record LoginRequestDTO(
         String cpf,
 
         @NotBlank(message = "Password is required.")
-        @ValidPassword
         String password
 ) {}
