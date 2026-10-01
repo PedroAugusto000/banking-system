@@ -115,10 +115,6 @@ public class AuthService {
     @Transactional
     public RefreshResponseDTO refreshToken(RefreshRequestDTO requestDTO) {
 
-        if (requestDTO == null || requestDTO.refreshToken() == null || requestDTO.refreshToken().isBlank()) {
-            throw new InvalidCredentialsException("Refresh token is required.");
-        }
-
         // Assignature validation and validate refreshToken expiration
         DecodedJWT jwt;
         try {

@@ -3,6 +3,7 @@ package io.gitlab.pedroaugusto000.bankingsystem.auth.controller;
 import io.gitlab.pedroaugusto000.bankingsystem.auth.dto.LoginRequestDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.auth.dto.LoginResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.auth.service.AuthService;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -20,7 +21,7 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<LoginResponseDTO> login(@RequestBody LoginRequestDTO requestDTO) {
+    public ResponseEntity<LoginResponseDTO> login(@RequestBody @Valid LoginRequestDTO requestDTO) {
         LoginResponseDTO login = authService.login(requestDTO);
         return ResponseEntity.ok(login);
     }
