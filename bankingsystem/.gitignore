@@ -31,3 +31,9 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# LibreOffice lock file
+bankingsystem/.~lock.general-docs.docx#
+
+# General documentation
+bankingsystem/general-docs.docx
