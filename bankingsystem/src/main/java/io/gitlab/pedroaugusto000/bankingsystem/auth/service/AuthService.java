@@ -1,7 +1,11 @@
 package io.gitlab.pedroaugusto000.bankingsystem.auth.service;
 
+import com.auth0.jwt.exceptions.JWTVerificationException;
+import com.auth0.jwt.interfaces.DecodedJWT;
 import io.gitlab.pedroaugusto000.bankingsystem.auth.dto.LoginRequestDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.auth.dto.LoginResponseDTO;
+import io.gitlab.pedroaugusto000.bankingsystem.auth.dto.RefreshRequestDTO;
+import io.gitlab.pedroaugusto000.bankingsystem.auth.dto.RefreshResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.auth.exception.InvalidCredentialsException;
 import io.gitlab.pedroaugusto000.bankingsystem.auth.exception.UserLockedException;
 import io.gitlab.pedroaugusto000.bankingsystem.user.model.User;
@@ -15,6 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Objects;
+import java.util.UUID;
 
 @Service
 public class AuthService {
@@ -103,6 +109,69 @@ public class AuthService {
                 user.getId(),
                 jwtService.getAccessTokenExpirationSeconds(),
                 jwtService.getRefreshTokenExpirationSeconds()
+        );
+    }
+
+    @Transactional
+    public RefreshResponseDTO refreshToken(RefreshRequestDTO requestDTO) {
+
+        // Assignature validation and validate refreshToken expiration
+        DecodedJWT jwt;
+        try {
+            jwt = jwtService.tokenValidation(requestDTO.refreshToken());
+        } catch (JWTVerificationException | IllegalArgumentException e) {
+            throw new InvalidCredentialsException("Invalid or expired refresh token.");
+        }
+
+        // Token type it's refresh?
+        String tokenType = jwt.getClaim("type").asString();
+        if (!"REFRESH".equals(tokenType)) {
+            throw new InvalidCredentialsException("Invalid token type.");
+        }
+
+        // Extracting data for token
+        UUID userId;
+        try {
+            userId = UUID.fromString(jwt.getSubject());
+        } catch (IllegalArgumentException e) {
+            throw new InvalidCredentialsException("Invalid token subject.");
+        }
+
+        // Takes the Token Version from jwt
+        Integer tokenVersion = jwt.getClaim("tokenVersion").asInt();
+
+        // Search user in the database
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new InvalidCredentialsException("User not found."));
+
+        // Validate if the user is active
+        if (user.getStatus() != Status.ACTIVE) {
+            throw new InvalidCredentialsException("User is not active.");
+        }
+
+        // Validate the tokenVersion | Revoke old sessions
+        if (!Objects.equals(user.getTokenVersion(), tokenVersion)) {
+            throw new InvalidCredentialsException("Token has been revoked.");
+        }
+
+        // Verify if the users account is blocked
+        UserSecurityState securityState = securityStateRepository.findById(user.getId()).orElse(null);
+        if (securityState != null && securityState.isLocked()) {
+            long remainingSeconds = Duration.between(Instant.now(), securityState.getLockedUntil()).getSeconds();
+            if (remainingSeconds < 1) {
+                remainingSeconds = 1;
+            }
+            long remainingMinutes = Math.max(1, (long) Math.ceil(remainingSeconds / 60.0));
+            throw new UserLockedException(remainingSeconds, remainingMinutes);
+        }
+
+        // Finally generate a new accessToken if everything it's ok
+        String newAccessToken = jwtService.generateAccessToken(user.getId(), user.getTokenVersion());
+
+        return new RefreshResponseDTO(
+                newAccessToken,
+                user.getId(),
+                jwtService.getAccessTokenExpirationSeconds()
         );
     }
 }
