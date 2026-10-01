@@ -13,6 +13,7 @@ import io.gitlab.pedroaugusto000.bankingsystem.user.model.UserSecurityState;
 import io.gitlab.pedroaugusto000.bankingsystem.user.model.enums.Status;
 import io.gitlab.pedroaugusto000.bankingsystem.user.repository.SecurityStateRepository;
 import io.gitlab.pedroaugusto000.bankingsystem.user.repository.UserRepository;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -173,5 +174,15 @@ public class AuthService {
                 user.getId(),
                 jwtService.getAccessTokenExpirationSeconds()
         );
+    }
+
+    @Transactional
+    public void logout(UUID userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new InvalidCredentialsException("User not found."));
+
+        user.invalidateSessions();
+        userRepository.save(user);
+        SecurityContextHolder.clearContext();
     }
 }

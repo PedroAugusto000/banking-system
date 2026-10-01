@@ -100,8 +100,12 @@ public class User {
         return tokenVersion;
     }
 
-    private void invalidateSessions() {
-        this.tokenVersion++;
+    public void invalidateSessions() {
+        if (this.tokenVersion == null) {
+            this.tokenVersion = 1;
+        } else {
+            this.tokenVersion++;
+        }
     }
 
     public String getPasswordHash() {
