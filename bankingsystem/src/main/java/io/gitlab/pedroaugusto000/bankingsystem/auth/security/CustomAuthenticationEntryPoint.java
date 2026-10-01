@@ -29,12 +29,12 @@ public class CustomAuthenticationEntryPoint implements AuthenticationEntryPoint 
                          AuthenticationException ex) throws IOException {
 
         ErrorResponseDTO body = new ErrorResponseDTO(
-                "UNAUTHENTICATED",
+                "Unauthorized",
                 HttpStatus.UNAUTHORIZED.value(),
-                "Token missing, invalid ou expired.",
+                "Full authentication is required to access this resource.",
                 request.getRequestURI(),
                 Instant.now(),
-                "UNAUTHENTICATED"
+                "UNAUTHORIZED"
         );
 
         response.setStatus(HttpStatus.UNAUTHORIZED.value());
