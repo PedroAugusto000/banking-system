@@ -3,6 +3,7 @@ package io.gitlab.pedroaugusto000.bankingsystem.application.handler;
 import io.gitlab.pedroaugusto000.bankingsystem.application.dto.ErrorResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.application.dto.ErrorValidationDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.application.dto.FieldErrorDTO;
+import io.gitlab.pedroaugusto000.bankingsystem.application.exception.BusinessException;
 import io.gitlab.pedroaugusto000.bankingsystem.auth.exception.InvalidCredentialsException;
 import io.gitlab.pedroaugusto000.bankingsystem.auth.exception.UserLockedException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -37,6 +38,20 @@ public class GlobalExceptionHandler {
         );
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorValidationDTO);
+    }
+
+    @ExceptionHandler(BusinessException.class)
+    public ResponseEntity<ErrorResponseDTO> handleBusinessException(HttpServletRequest request, BusinessException ex){
+        ErrorResponseDTO body = new ErrorResponseDTO(
+                ex.getTitle(),
+                ex.getStatus().value(),
+                ex.getMessage(),
+                request.getRequestURI(),
+                Instant.now(),
+                ex.getCode()
+        );
+
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(body);
     }
 
     @ExceptionHandler(InvalidCredentialsException.class)
