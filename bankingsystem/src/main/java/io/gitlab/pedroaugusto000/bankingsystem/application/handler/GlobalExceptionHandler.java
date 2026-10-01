@@ -1,6 +1,8 @@
 package io.gitlab.pedroaugusto000.bankingsystem.application.handler;
 
 import io.gitlab.pedroaugusto000.bankingsystem.application.dto.ErrorResponseDTO;
+import io.gitlab.pedroaugusto000.bankingsystem.application.dto.ErrorValidationDTO;
+import io.gitlab.pedroaugusto000.bankingsystem.application.dto.FieldErrorDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.auth.exception.InvalidCredentialsException;
 import io.gitlab.pedroaugusto000.bankingsystem.auth.exception.UserLockedException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -8,13 +10,34 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.time.Instant;
+import java.util.List;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ErrorValidationDTO> handleValidationError(MethodArgumentNotValidException ex, HttpServletRequest request) {
+
+        List<FieldErrorDTO> errors = ex.getBindingResult().getFieldErrors().stream()
+                .map(fieldError -> new FieldErrorDTO(fieldError.getField(), fieldError.getDefaultMessage()))
+                .toList();
+
+        ErrorValidationDTO errorValidationDTO = new ErrorValidationDTO(
+                "Validation error",
+                HttpStatus.BAD_REQUEST.value(),
+                "One or more fields are invalid.",
+                request.getRequestURI(),
+                Instant.now(),
+                errors
+        );
+
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorValidationDTO);
+    }
 
     @ExceptionHandler(InvalidCredentialsException.class)
     public ResponseEntity<ErrorResponseDTO> handleInvalidCredentials(
