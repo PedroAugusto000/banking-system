@@ -1,0 +1,24 @@
+package io.gitlab.pedroaugusto000.bankingsystem.user.dto;
+
+import io.gitlab.pedroaugusto000.bankingsystem.auth.validation.ValidPassword;
+import jakarta.validation.constraints.*;
+import org.hibernate.validator.constraints.br.CPF;
+
+public record UserRequestDTO (
+        @NotBlank(message = "CPF is required")
+        @Pattern(regexp = "\\d{11}", message = "CPF must contain exactly 11 digits")
+        @CPF
+        String cpf,
+
+        @NotBlank(message = "Name is required")
+        @Size(min = 3, max = 100, message = "Name length must be between 3 and 100 characters.\n")
+        String name,
+
+        @NotBlank(message = "Email is required")
+        @Email
+        String email,
+
+        @NotBlank(message = "Password is required")
+        @ValidPassword
+        String password
+){}
