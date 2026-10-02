@@ -111,4 +111,12 @@ public class User {
     public String getPasswordHash() {
         return passwordHash;
     }
+
+    public void changePasswordHash(String newPasswordHash) {
+        if (newPasswordHash == null || newPasswordHash.isBlank()) {
+            throw new IllegalArgumentException("Password hash must not be blank.");
+        }
+        this.passwordHash = newPasswordHash;
+        invalidateSessions();
+    }
 }

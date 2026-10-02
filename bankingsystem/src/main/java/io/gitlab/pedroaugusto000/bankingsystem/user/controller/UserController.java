@@ -2,6 +2,7 @@ package io.gitlab.pedroaugusto000.bankingsystem.user.controller;
 
 import io.gitlab.pedroaugusto000.bankingsystem.application.dto.MessageResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.auth.security.CustomUserDetails;
+import io.gitlab.pedroaugusto000.bankingsystem.user.dto.UserChangePasswordDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.user.dto.UserRequestDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.user.dto.UserResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.user.dto.UserUpdateDTO;
@@ -40,5 +41,13 @@ public class UserController {
             @AuthenticationPrincipal CustomUserDetails userDetails) {
         UserResponseDTO userUpdate = userService.updateUserProfile(requestDTO, userDetails.getId());
         return ResponseEntity.ok(userUpdate);
+    }
+
+    @PatchMapping("/me/password")
+    public ResponseEntity<Void> changePassword(
+            @RequestBody @Valid UserChangePasswordDTO requestDTO,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+        userService.changePassword(requestDTO, userDetails.getId());
+        return ResponseEntity.noContent().build();
     }
 }
