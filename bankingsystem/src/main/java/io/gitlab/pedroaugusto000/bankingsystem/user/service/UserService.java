@@ -5,6 +5,7 @@ import io.gitlab.pedroaugusto000.bankingsystem.application.exception.ResourceNot
 import io.gitlab.pedroaugusto000.bankingsystem.application.notification.NotificationService;
 import io.gitlab.pedroaugusto000.bankingsystem.user.dto.UserRequestDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.user.dto.UserResponseDTO;
+import io.gitlab.pedroaugusto000.bankingsystem.user.dto.UserUpdateDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.user.model.User;
 import io.gitlab.pedroaugusto000.bankingsystem.user.model.UserSecurityState;
 import io.gitlab.pedroaugusto000.bankingsystem.user.repository.SecurityStateRepository;
@@ -91,6 +92,17 @@ public class UserService {
         User user = userRepository.findById(userId).orElseThrow(
                 () -> new ResourceNotFoundException("User Not Found.", "User not found."));
         return UserResponseDTO.from(user);
+    }
+
+    // Update User Profile
+    @Transactional
+    public UserResponseDTO updateUserProfile(UserUpdateDTO requestDTO, UUID userId) {
+        User user = userRepository.findById(userId).orElseThrow(
+                () -> new ResourceNotFoundException("User Not Found.", "User not found."));
+
+        user.setName(requestDTO.name());
+        User userUpdate = userRepository.save(user);
+        return UserResponseDTO.from(userUpdate);
     }
 
     // Private methods - Utils

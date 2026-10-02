@@ -4,6 +4,7 @@ import io.gitlab.pedroaugusto000.bankingsystem.application.dto.MessageResponseDT
 import io.gitlab.pedroaugusto000.bankingsystem.auth.security.CustomUserDetails;
 import io.gitlab.pedroaugusto000.bankingsystem.user.dto.UserRequestDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.user.dto.UserResponseDTO;
+import io.gitlab.pedroaugusto000.bankingsystem.user.dto.UserUpdateDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.user.service.UserService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -31,5 +32,13 @@ public class UserController {
     public ResponseEntity<UserResponseDTO> getCurrentUserProfile(@AuthenticationPrincipal CustomUserDetails userDetails) {
         UserResponseDTO getUser = userService.getCurrentUserProfile(userDetails.getId());
         return ResponseEntity.ok(getUser);
+    }
+
+    @PutMapping("/me")
+    public ResponseEntity<UserResponseDTO> updateUserProfile(
+            @RequestBody @Valid UserUpdateDTO requestDTO,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+        UserResponseDTO userUpdate = userService.updateUserProfile(requestDTO, userDetails.getId());
+        return ResponseEntity.ok(userUpdate);
     }
 }
