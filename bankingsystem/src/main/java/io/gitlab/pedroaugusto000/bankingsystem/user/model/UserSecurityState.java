@@ -31,6 +31,16 @@ public class UserSecurityState {
     @Column(name = "updated_at")
     private Instant updatedAt;
 
+    // User register
+    @Column(name = "verification_code_hash", length = 100)
+    private String verificationCodeHash;
+
+    @Column(name = "verification_code_expires_at")
+    private Instant verificationCodeExpiresAt;
+
+    @Column(name = "verification_resend_available_at")
+    private Instant verificationResendAvailableAt;
+
     protected UserSecurityState() {}
 
     public UserSecurityState(User user) {
@@ -80,5 +90,17 @@ public class UserSecurityState {
 
     public boolean hasExpiredLock() {
         return lockedUntil != null && !lockedUntil.isAfter(Instant.now());
+    }
+
+    public void setVerificationCodeHash(String verificationCodeHash) {
+        this.verificationCodeHash = verificationCodeHash;
+    }
+
+    public void setVerificationCodeExpiresAt(Instant verificationCodeExpiresAt) {
+        this.verificationCodeExpiresAt = verificationCodeExpiresAt;
+    }
+
+    public void setVerificationResendAvailableAt(Instant verificationResendAvailableAt) {
+        this.verificationResendAvailableAt = verificationResendAvailableAt;
     }
 }

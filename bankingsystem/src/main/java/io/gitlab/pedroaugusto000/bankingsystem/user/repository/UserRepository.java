@@ -12,5 +12,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     Optional<User> findByCpf(String cpf);
 
-    Optional<User> findByCpfOrEmail(String cpf, String email);
+    Optional<User> findByEmail(String email);
+
+    boolean existsByCpf(String cpf);
 }
