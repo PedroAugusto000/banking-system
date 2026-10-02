@@ -59,4 +59,32 @@ public class NotificationServiceImpl implements NotificationService {
                 body
         );
     }
+
+    @Override
+    public void sendCodeEmailChange(String recipient, String changeCode) {
+        String body = """
+            Hello,
+            
+            We received a request to change the email address associated with your account.
+            
+            To confirm this change, please use the following verification code:
+            
+            %s
+            
+            This code is valid for a limited period of time and can only be used to confirm this email change.
+            
+            If you did not request this change, please ignore this email and make sure your account credentials are secure.
+            
+            For security reasons, your email address will not be changed without successful verification.
+            
+            Regards,
+            Support Team
+            """.formatted(changeCode);
+
+        emailService.sendEmail(
+                recipient,
+                "Email Change Verification",
+                body
+        );
+    }
 }
