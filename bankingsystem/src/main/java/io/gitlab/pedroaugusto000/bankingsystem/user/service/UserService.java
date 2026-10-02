@@ -1,8 +1,10 @@
 package io.gitlab.pedroaugusto000.bankingsystem.user.service;
 
 import io.gitlab.pedroaugusto000.bankingsystem.application.dto.MessageResponseDTO;
+import io.gitlab.pedroaugusto000.bankingsystem.application.exception.ResourceNotFoundException;
 import io.gitlab.pedroaugusto000.bankingsystem.application.notification.NotificationService;
 import io.gitlab.pedroaugusto000.bankingsystem.user.dto.UserRequestDTO;
+import io.gitlab.pedroaugusto000.bankingsystem.user.dto.UserResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.user.model.User;
 import io.gitlab.pedroaugusto000.bankingsystem.user.model.UserSecurityState;
 import io.gitlab.pedroaugusto000.bankingsystem.user.repository.SecurityStateRepository;
@@ -19,6 +21,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
 import java.util.Optional;
+import java.util.UUID;
 
 @Service
 public class UserService {
@@ -80,6 +83,14 @@ public class UserService {
         notificationService.sendActivationEmail(userRequestDTO.email(), code);
 
         return GENERIC_RESPONSE;
+    }
+
+    // Get current user profile
+    @Transactional(readOnly = true)
+    public UserResponseDTO getCurrentUserProfile(UUID userId) {
+        User user = userRepository.findById(userId).orElseThrow(
+                () -> new ResourceNotFoundException("User Not Found.", "User not found."));
+        return UserResponseDTO.from(user);
     }
 
     // Private methods - Utils
