@@ -2,10 +2,7 @@ package io.gitlab.pedroaugusto000.bankingsystem.user.controller;
 
 import io.gitlab.pedroaugusto000.bankingsystem.application.dto.MessageResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.auth.security.CustomUserDetails;
-import io.gitlab.pedroaugusto000.bankingsystem.user.dto.UserChangePasswordDTO;
-import io.gitlab.pedroaugusto000.bankingsystem.user.dto.UserRequestDTO;
-import io.gitlab.pedroaugusto000.bankingsystem.user.dto.UserResponseDTO;
-import io.gitlab.pedroaugusto000.bankingsystem.user.dto.UserUpdateDTO;
+import io.gitlab.pedroaugusto000.bankingsystem.user.dto.*;
 import io.gitlab.pedroaugusto000.bankingsystem.user.service.UserService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -49,5 +46,14 @@ public class UserController {
             @AuthenticationPrincipal CustomUserDetails userDetails) {
         userService.changePassword(requestDTO, userDetails.getId());
         return ResponseEntity.noContent().build();
+    }
+
+    @PatchMapping("/me/email")
+    public ResponseEntity<MessageResponseDTO> changeEmail(
+            @RequestBody @Valid UserChangeEmailDTO requestDTO,
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
+        MessageResponseDTO changeEmailService = userService.changeEmail(requestDTO, userDetails.getId());
+        return ResponseEntity.accepted().body(changeEmailService);
     }
 }

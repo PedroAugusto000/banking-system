@@ -112,6 +112,15 @@ public class User {
         return passwordHash;
     }
 
+    public void changeEmail(String newEmail) {
+        if (newEmail == null || newEmail.isBlank()) {
+            throw new IllegalArgumentException("Email must not be blank.");
+        }
+
+        this.email = newEmail;
+        invalidateSessions();
+    }
+
     public void changePasswordHash(String newPasswordHash) {
         if (newPasswordHash == null || newPasswordHash.isBlank()) {
             throw new IllegalArgumentException("Password hash must not be blank.");

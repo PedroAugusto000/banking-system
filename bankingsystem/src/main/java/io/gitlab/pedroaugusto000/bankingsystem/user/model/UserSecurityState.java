@@ -41,6 +41,10 @@ public class UserSecurityState {
     @Column(name = "verification_resend_available_at")
     private Instant verificationResendAvailableAt;
 
+    // User change email
+    @Column(name = "change_email_verification_code_hash", length = 100)
+    private String changeEmailVerificationCodeHash;
+
     protected UserSecurityState() {}
 
     public UserSecurityState(User user) {
@@ -102,5 +106,9 @@ public class UserSecurityState {
 
     public void setVerificationResendAvailableAt(Instant verificationResendAvailableAt) {
         this.verificationResendAvailableAt = verificationResendAvailableAt;
+    }
+
+    public void setChangeEmailVerificationCodeHash(String changeEmailVerificationCodeHash) {
+        this.changeEmailVerificationCodeHash = changeEmailVerificationCodeHash;
     }
 }
