@@ -3,8 +3,11 @@ package io.gitlab.pedroaugusto000.bankingsystem.user.service;
 import io.gitlab.pedroaugusto000.bankingsystem.application.dto.MessageResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.application.exception.ResourceNotFoundException;
 import io.gitlab.pedroaugusto000.bankingsystem.application.notification.NotificationService;
+import io.gitlab.pedroaugusto000.bankingsystem.user.dto.UserChangeEmailDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.user.dto.UserRequestDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.user.dto.UserResponseDTO;
+import io.gitlab.pedroaugusto000.bankingsystem.user.exception.EmailInUseException;
+import io.gitlab.pedroaugusto000.bankingsystem.user.exception.SameEmailException;
 import io.gitlab.pedroaugusto000.bankingsystem.user.model.User;
 import io.gitlab.pedroaugusto000.bankingsystem.user.model.UserSecurityState;
 import io.gitlab.pedroaugusto000.bankingsystem.user.repository.SecurityStateRepository;
@@ -91,6 +94,33 @@ public class UserService {
         User user = userRepository.findById(userId).orElseThrow(
                 () -> new ResourceNotFoundException("User Not Found.", "User not found."));
         return UserResponseDTO.from(user);
+    }
+
+    // Change Email Request
+    @Transactional
+    public MessageResponseDTO changeEmail(UserChangeEmailDTO requestDTO, UUID userId) {
+        User user = userRepository.findById(userId).orElseThrow(
+                () -> new ResourceNotFoundException("User Not Found.", "User not found."));
+
+        boolean sameEmail = requestDTO.newEmail().equals(user.getEmail());
+
+        if(sameEmail) {
+            throw new SameEmailException();
+        }
+
+        if(userRepository.existsByEmail(requestDTO.newEmail())) {
+            throw new EmailInUseException();
+        }
+
+        UserSecurityState userSecurityState = securityStateRepository.findById(user.getId()).orElse(null);
+
+        String code = String.format("%06d", new SecureRandom().nextInt(1_000_000));
+        String hashCodeConfirm = generateTokenHash(code);
+
+        notificationService.sendCodeEmailChange(user.getEmail(), code);
+        userSecurityState.setChangeEmailVerificationCodeHash(hashCodeConfirm);
+
+        return new MessageResponseDTO("A code is sent to your email to confirm email change. The current email is only replaced after the code is confirmed.");
     }
 
     // Private methods - Utils

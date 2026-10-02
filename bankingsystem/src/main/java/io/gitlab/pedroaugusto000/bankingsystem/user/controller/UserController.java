@@ -2,6 +2,7 @@ package io.gitlab.pedroaugusto000.bankingsystem.user.controller;
 
 import io.gitlab.pedroaugusto000.bankingsystem.application.dto.MessageResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.auth.security.CustomUserDetails;
+import io.gitlab.pedroaugusto000.bankingsystem.user.dto.UserChangeEmailDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.user.dto.UserRequestDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.user.dto.UserResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.user.service.UserService;
@@ -31,5 +32,14 @@ public class UserController {
     public ResponseEntity<UserResponseDTO> getCurrentUserProfile(@AuthenticationPrincipal CustomUserDetails userDetails) {
         UserResponseDTO getUser = userService.getCurrentUserProfile(userDetails.getId());
         return ResponseEntity.ok(getUser);
+    }
+
+    @PatchMapping("/me/email")
+    public ResponseEntity<MessageResponseDTO> changeEmail(
+            @RequestBody @Valid UserChangeEmailDTO requestDTO,
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
+        MessageResponseDTO changeEmailService = userService.changeEmail(requestDTO, userDetails.getId());
+        return ResponseEntity.accepted().body(changeEmailService);
     }
 }
