@@ -167,7 +167,9 @@ public class AuthService {
         }
 
         // Finally generate a new accessToken if everything it's ok
+        user.invalidateSessions();
         String newAccessToken = jwtService.generateAccessToken(user.getId(), user.getTokenVersion());
+
 
         return new RefreshResponseDTO(
                 newAccessToken,
