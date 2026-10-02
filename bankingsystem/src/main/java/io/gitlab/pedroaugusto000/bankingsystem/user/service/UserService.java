@@ -1,0 +1,95 @@
+package io.gitlab.pedroaugusto000.bankingsystem.user.service;
+
+import io.gitlab.pedroaugusto000.bankingsystem.application.dto.MessageResponseDTO;
+import io.gitlab.pedroaugusto000.bankingsystem.application.notification.NotificationService;
+import io.gitlab.pedroaugusto000.bankingsystem.user.dto.UserRequestDTO;
+import io.gitlab.pedroaugusto000.bankingsystem.user.model.User;
+import io.gitlab.pedroaugusto000.bankingsystem.user.model.UserSecurityState;
+import io.gitlab.pedroaugusto000.bankingsystem.user.repository.SecurityStateRepository;
+import io.gitlab.pedroaugusto000.bankingsystem.user.repository.UserRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.HexFormat;
+import java.util.Optional;
+
+@Service
+public class UserService {
+
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final NotificationService notificationService;
+    private final SecurityStateRepository securityStateRepository;
+
+    private static final MessageResponseDTO GENERIC_RESPONSE = new MessageResponseDTO("If the register is possible you'll receive a email with instructions.");
+    private static final long VERIFICATION_CODE_EXPIRES_IN_MINUTES = 15;
+    private static final long VERIFICATION_CODE_RETRY_IN_SECONDS = 60;
+
+    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, NotificationService notificationService, SecurityStateRepository securityStateRepository) {
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.notificationService = notificationService;
+        this.securityStateRepository = securityStateRepository;
+    }
+
+    // Create user
+    @Transactional
+    public MessageResponseDTO create(UserRequestDTO userRequestDTO) {
+        Optional<User> existByEmail = userRepository.findByEmail(userRequestDTO.email());
+        Optional<User> existByCpf = userRepository.findByCpf(userRequestDTO.cpf());
+
+        if(existByEmail.isPresent()) {
+            notificationService.sendDuplicateRegistrationAlert(userRequestDTO.email());
+            return GENERIC_RESPONSE;
+        }
+
+        if(existByCpf.isPresent()) {
+            String email = existByCpf.get().getEmail();
+            notificationService.sendDuplicateRegistrationAlert(email);
+            return GENERIC_RESPONSE;
+        }
+
+        User user = new User(
+                userRequestDTO.cpf(),
+                userRequestDTO.name(),
+                userRequestDTO.email(),
+                passwordEncoder.encode(userRequestDTO.password())
+        );
+
+        userRepository.save(user);
+
+        String code = String.format("%06d", new SecureRandom().nextInt(1_000_000));
+        String hashCode = generateTokenHash(code);
+
+        Instant verificationCodeExpiresAt = Instant.now().plus(VERIFICATION_CODE_EXPIRES_IN_MINUTES, ChronoUnit.MINUTES);
+        Instant verificationCodeRetry = Instant.now().plus(VERIFICATION_CODE_RETRY_IN_SECONDS, ChronoUnit.SECONDS);
+
+        UserSecurityState userSecurityState = new UserSecurityState(user);
+        userSecurityState.setVerificationCodeHash(hashCode);
+        userSecurityState.setVerificationCodeExpiresAt(verificationCodeExpiresAt);
+        userSecurityState.setVerificationResendAvailableAt(verificationCodeRetry);
+        securityStateRepository.save(userSecurityState);
+
+        notificationService.sendActivationEmail(userRequestDTO.email(), code);
+
+        return GENERIC_RESPONSE;
+    }
+
+    // Private methods - Utils
+    private String generateTokenHash(String code) {
+        try{
+            MessageDigest messageDigest = MessageDigest.getInstance("SHA-256");
+            byte[] hashBytes = messageDigest.digest(code.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hashBytes);
+        }catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("SHA-256 Algorithm failed", ex);
+        }
+    }
+}
