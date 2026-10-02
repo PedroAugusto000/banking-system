@@ -3,11 +3,11 @@ package io.gitlab.pedroaugusto000.bankingsystem.user.service;
 import io.gitlab.pedroaugusto000.bankingsystem.application.dto.MessageResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.application.exception.ResourceNotFoundException;
 import io.gitlab.pedroaugusto000.bankingsystem.application.notification.NotificationService;
-import io.gitlab.pedroaugusto000.bankingsystem.user.dto.UserChangeEmailDTO;
-import io.gitlab.pedroaugusto000.bankingsystem.user.dto.UserRequestDTO;
-import io.gitlab.pedroaugusto000.bankingsystem.user.dto.UserResponseDTO;
+import io.gitlab.pedroaugusto000.bankingsystem.user.dto.*;
 import io.gitlab.pedroaugusto000.bankingsystem.user.exception.EmailInUseException;
+import io.gitlab.pedroaugusto000.bankingsystem.user.exception.InvalidCurrentPasswordException;
 import io.gitlab.pedroaugusto000.bankingsystem.user.exception.SameEmailException;
+import io.gitlab.pedroaugusto000.bankingsystem.user.exception.SamePasswordException;
 import io.gitlab.pedroaugusto000.bankingsystem.user.model.User;
 import io.gitlab.pedroaugusto000.bankingsystem.user.model.UserSecurityState;
 import io.gitlab.pedroaugusto000.bankingsystem.user.repository.SecurityStateRepository;
@@ -94,6 +94,39 @@ public class UserService {
         User user = userRepository.findById(userId).orElseThrow(
                 () -> new ResourceNotFoundException("User Not Found.", "User not found."));
         return UserResponseDTO.from(user);
+    }
+
+    // Update User Profile
+    @Transactional
+    public UserResponseDTO updateUserProfile(UserUpdateDTO requestDTO, UUID userId) {
+        User user = userRepository.findById(userId).orElseThrow(
+                () -> new ResourceNotFoundException("User Not Found.", "User not found."));
+
+        user.setName(requestDTO.name());
+        User userUpdate = userRepository.save(user);
+        return UserResponseDTO.from(userUpdate);
+    }
+
+    // Change password
+    @Transactional
+    public void changePassword(UserChangePasswordDTO requestDTO, UUID userId) {
+        User user = userRepository.findById(userId).orElseThrow(
+                () -> new ResourceNotFoundException("User Not Found.", "User not found."));
+
+        // (rawpassword, encodedPassword)
+        boolean samePassword = passwordEncoder.matches(requestDTO.newPassword(), user.getPasswordHash());
+        boolean passwordsMatches = passwordEncoder.matches(requestDTO.currentPassword(), user.getPasswordHash());
+
+        if(!passwordsMatches) {
+            throw new InvalidCurrentPasswordException();
+        }
+
+        if(samePassword) {
+            throw new SamePasswordException();
+        }
+
+        String newPasswordEncoded = passwordEncoder.encode(requestDTO.newPassword());
+        user.changePasswordHash(newPasswordEncoded);
     }
 
     // Change Email Request
