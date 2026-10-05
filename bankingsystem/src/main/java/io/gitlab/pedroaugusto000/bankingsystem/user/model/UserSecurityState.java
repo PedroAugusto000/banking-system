@@ -45,6 +45,12 @@ public class UserSecurityState {
     @Column(name = "change_email_verification_code_hash", length = 100)
     private String changeEmailVerificationCodeHash;
 
+    @Column(name = "pending_email_change", length = 100)
+    private String pendingEmailChange;
+
+    @Column(name = "change_email_verification_code_expires_at")
+    private Instant changeEmailVerificationCodeExpiresAt;
+
     protected UserSecurityState() {}
 
     public UserSecurityState(User user) {
@@ -110,5 +116,25 @@ public class UserSecurityState {
 
     public void setChangeEmailVerificationCodeHash(String changeEmailVerificationCodeHash) {
         this.changeEmailVerificationCodeHash = changeEmailVerificationCodeHash;
+    }
+
+    public String getChangeEmailVerificationCodeHash() {
+        return changeEmailVerificationCodeHash;
+    }
+
+    public String getPendingEmailChange() {
+        return pendingEmailChange;
+    }
+
+    public void setPendingEmailChange(String pendingEmailChange) {
+        this.pendingEmailChange = pendingEmailChange;
+    }
+
+    public Instant getChangeEmailVerificationCodeExpiresAt() {
+        return changeEmailVerificationCodeExpiresAt;
+    }
+
+    public void setChangeEmailVerificationCodeExpiresAt(Instant changeEmailVerificationCodeExpiresAt) {
+        this.changeEmailVerificationCodeExpiresAt = changeEmailVerificationCodeExpiresAt;
     }
 }

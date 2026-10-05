@@ -35,8 +35,11 @@ public class UserService {
     private final SecurityStateRepository securityStateRepository;
 
     private static final MessageResponseDTO GENERIC_RESPONSE = new MessageResponseDTO("If the register is possible you'll receive a email with instructions.");
+
     private static final long VERIFICATION_CODE_EXPIRES_IN_MINUTES = 15;
     private static final long VERIFICATION_CODE_RETRY_IN_SECONDS = 60;
+
+    private static final long CHANGE_EMAIL_VERIFICATION_CODE_EXPIRES_IN_MINUTES = 15;
 
     public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, NotificationService notificationService, SecurityStateRepository securityStateRepository) {
         this.userRepository = userRepository;
@@ -148,13 +151,18 @@ public class UserService {
         UserSecurityState userSecurityState = securityStateRepository.findById(user.getId()).orElse(null);
 
         String code = String.format("%06d", new SecureRandom().nextInt(1_000_000));
-        String hashCodeConfirm = generateTokenHash(code);
+        String hashConfirmCode = generateTokenHash(code);
+
+        userSecurityState.setPendingEmailChange(requestDTO.newEmail());
+        userSecurityState.setChangeEmailVerificationCodeHash(hashConfirmCode);
+        userSecurityState.setChangeEmailVerificationCodeExpiresAt(Instant.now().plus(CHANGE_EMAIL_VERIFICATION_CODE_EXPIRES_IN_MINUTES, ChronoUnit.MINUTES));
 
         notificationService.sendCodeEmailChange(user.getEmail(), code);
-        userSecurityState.setChangeEmailVerificationCodeHash(hashCodeConfirm);
+
 
         return new MessageResponseDTO("A code is sent to your email to confirm email change. The current email is only replaced after the code is confirmed.");
     }
+
 
     // Private methods - Utils
     private String generateTokenHash(String code) {
