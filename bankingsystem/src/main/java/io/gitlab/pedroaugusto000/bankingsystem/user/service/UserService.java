@@ -4,10 +4,7 @@ import io.gitlab.pedroaugusto000.bankingsystem.application.dto.MessageResponseDT
 import io.gitlab.pedroaugusto000.bankingsystem.application.exception.ResourceNotFoundException;
 import io.gitlab.pedroaugusto000.bankingsystem.application.notification.NotificationService;
 import io.gitlab.pedroaugusto000.bankingsystem.user.dto.*;
-import io.gitlab.pedroaugusto000.bankingsystem.user.exception.EmailInUseException;
-import io.gitlab.pedroaugusto000.bankingsystem.user.exception.InvalidCurrentPasswordException;
-import io.gitlab.pedroaugusto000.bankingsystem.user.exception.SameEmailException;
-import io.gitlab.pedroaugusto000.bankingsystem.user.exception.SamePasswordException;
+import io.gitlab.pedroaugusto000.bankingsystem.user.exception.*;
 import io.gitlab.pedroaugusto000.bankingsystem.user.model.User;
 import io.gitlab.pedroaugusto000.bankingsystem.user.model.UserSecurityState;
 import io.gitlab.pedroaugusto000.bankingsystem.user.repository.SecurityStateRepository;
@@ -35,8 +32,11 @@ public class UserService {
     private final SecurityStateRepository securityStateRepository;
 
     private static final MessageResponseDTO GENERIC_RESPONSE = new MessageResponseDTO("If the register is possible you'll receive a email with instructions.");
+
     private static final long VERIFICATION_CODE_EXPIRES_IN_MINUTES = 15;
     private static final long VERIFICATION_CODE_RETRY_IN_SECONDS = 60;
+
+    private static final long CHANGE_EMAIL_VERIFICATION_CODE_EXPIRES_IN_MINUTES = 15;
 
     public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, NotificationService notificationService, SecurityStateRepository securityStateRepository) {
         this.userRepository = userRepository;
@@ -148,12 +148,57 @@ public class UserService {
         UserSecurityState userSecurityState = securityStateRepository.findById(user.getId()).orElse(null);
 
         String code = String.format("%06d", new SecureRandom().nextInt(1_000_000));
-        String hashCodeConfirm = generateTokenHash(code);
+        String hashConfirmCode = generateTokenHash(code);
+
+        userSecurityState.setPendingEmailChange(requestDTO.newEmail());
+        userSecurityState.setChangeEmailVerificationCodeHash(hashConfirmCode);
+        userSecurityState.setChangeEmailVerificationCodeExpiresAt(Instant.now().plus(CHANGE_EMAIL_VERIFICATION_CODE_EXPIRES_IN_MINUTES, ChronoUnit.MINUTES));
 
         notificationService.sendCodeEmailChange(user.getEmail(), code);
-        userSecurityState.setChangeEmailVerificationCodeHash(hashCodeConfirm);
+
 
         return new MessageResponseDTO("A code is sent to your email to confirm email change. The current email is only replaced after the code is confirmed.");
+    }
+
+    // Confirm email change
+    @Transactional
+    public MessageResponseDTO confirmChangeEmail(VerificationCodeEmailChangeDTO requestDTO, UUID userId) {
+        User user = userRepository.findById(userId).orElseThrow(
+                () -> new ResourceNotFoundException("User Not Found.", "User not found."));
+
+        UserSecurityState userSecurityState = securityStateRepository.findById(userId).orElse(null);
+
+        String confirmCode = generateTokenHash(requestDTO.code());
+
+        // Exceptions - Business Rules Violations
+        Instant expiresAt = userSecurityState.getChangeEmailVerificationCodeExpiresAt();
+
+        if(expiresAt == null) {
+            throw new NoPendingEmailChangeException();
+        }
+
+        if(Instant.now().isAfter(expiresAt)) {
+            throw new ExpiredCodeException();
+        }
+
+        if(!confirmCode.equals(userSecurityState.getChangeEmailVerificationCodeHash())) {
+            throw new InvalidCodeEmailChangeException();
+        }
+
+        if(userRepository.existsByEmail(userSecurityState.getPendingEmailChange())) {
+            throw new EmailAlreadyInUseException();
+        }
+
+        // If everything it's ok
+        // Set the new email
+        user.changeEmail(userSecurityState.getPendingEmailChange());
+
+        // Clear the columns
+        userSecurityState.setPendingEmailChange(null);
+        userSecurityState.setChangeEmailVerificationCodeHash(null);
+        userSecurityState.setChangeEmailVerificationCodeExpiresAt(null);
+
+        return new MessageResponseDTO("Email change successfully.");
     }
 
     // Private methods - Utils
