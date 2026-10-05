@@ -56,4 +56,14 @@ public class UserController {
         MessageResponseDTO changeEmailService = userService.changeEmail(requestDTO, userDetails.getId());
         return ResponseEntity.accepted().body(changeEmailService);
     }
+
+    @PatchMapping("/me/confirm-email")
+    public ResponseEntity<MessageResponseDTO> confirmChangeEmail(
+            @RequestBody @Valid VerificationCodeEmailChangeDTO requestDTO,
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
+        MessageResponseDTO confirmEmail = userService.confirmChangeEmail(requestDTO, userDetails.getId());
+        return ResponseEntity.ok(confirmEmail);
+
+    }
 }

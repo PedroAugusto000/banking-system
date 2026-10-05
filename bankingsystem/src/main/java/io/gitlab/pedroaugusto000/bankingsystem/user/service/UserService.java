@@ -4,10 +4,7 @@ import io.gitlab.pedroaugusto000.bankingsystem.application.dto.MessageResponseDT
 import io.gitlab.pedroaugusto000.bankingsystem.application.exception.ResourceNotFoundException;
 import io.gitlab.pedroaugusto000.bankingsystem.application.notification.NotificationService;
 import io.gitlab.pedroaugusto000.bankingsystem.user.dto.*;
-import io.gitlab.pedroaugusto000.bankingsystem.user.exception.EmailInUseException;
-import io.gitlab.pedroaugusto000.bankingsystem.user.exception.InvalidCurrentPasswordException;
-import io.gitlab.pedroaugusto000.bankingsystem.user.exception.SameEmailException;
-import io.gitlab.pedroaugusto000.bankingsystem.user.exception.SamePasswordException;
+import io.gitlab.pedroaugusto000.bankingsystem.user.exception.*;
 import io.gitlab.pedroaugusto000.bankingsystem.user.model.User;
 import io.gitlab.pedroaugusto000.bankingsystem.user.model.UserSecurityState;
 import io.gitlab.pedroaugusto000.bankingsystem.user.repository.SecurityStateRepository;
@@ -163,6 +160,46 @@ public class UserService {
         return new MessageResponseDTO("A code is sent to your email to confirm email change. The current email is only replaced after the code is confirmed.");
     }
 
+    // Confirm email change
+    @Transactional
+    public MessageResponseDTO confirmChangeEmail(VerificationCodeEmailChangeDTO requestDTO, UUID userId) {
+        User user = userRepository.findById(userId).orElseThrow(
+                () -> new ResourceNotFoundException("User Not Found.", "User not found."));
+
+        UserSecurityState userSecurityState = securityStateRepository.findById(userId).orElse(null);
+
+        String confirmCode = generateTokenHash(requestDTO.code());
+
+        // Exceptions - Business Rules Violations
+        Instant expiresAt = userSecurityState.getChangeEmailVerificationCodeExpiresAt();
+
+        if(expiresAt == null) {
+            throw new NoPendingEmailChangeException();
+        }
+
+        if(Instant.now().isAfter(expiresAt)) {
+            throw new ExpiredCodeException();
+        }
+
+        if(!confirmCode.equals(userSecurityState.getChangeEmailVerificationCodeHash())) {
+            throw new InvalidCodeEmailChangeException();
+        }
+
+        if(userRepository.existsByEmail(userSecurityState.getPendingEmailChange())) {
+            throw new EmailAlreadyInUseException();
+        }
+
+        // If everything it's ok
+        // Set the new email
+        user.changeEmail(userSecurityState.getPendingEmailChange());
+
+        // Clear the columns
+        userSecurityState.setPendingEmailChange(null);
+        userSecurityState.setChangeEmailVerificationCodeHash(null);
+        userSecurityState.setChangeEmailVerificationCodeExpiresAt(null);
+
+        return new MessageResponseDTO("Email change successfully.");
+    }
 
     // Private methods - Utils
     private String generateTokenHash(String code) {
