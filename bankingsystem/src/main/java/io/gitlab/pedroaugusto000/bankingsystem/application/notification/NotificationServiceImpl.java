@@ -87,4 +87,34 @@ public class NotificationServiceImpl implements NotificationService {
                 body
         );
     }
+
+    @Override
+    public void sendAccountCodeClosure(String recipient, String codeClosure) {
+        String body = """
+        Hello,
+        
+        We received a request to close your account.
+        
+        To confirm the account closure, please use the following verification code:
+        
+        %s
+        
+        This code is valid for a limited period of time and can only be used to confirm
+        the closure of your account.
+        
+        If you did not request to close your account, please ignore this email and make
+        sure your account credentials are secure.
+        
+        For security reasons, your account will not be closed without successful verification.
+        
+        Regards,
+        Support Team
+        """.formatted(codeClosure);
+
+        emailService.sendEmail(
+                recipient,
+                "Account Closure Verification",
+                body
+        );
+    }
 }
