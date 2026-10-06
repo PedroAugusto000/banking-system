@@ -11,6 +11,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/accounts")
@@ -37,5 +38,14 @@ public class AccountController {
     public ResponseEntity<List<AccountResponseDTO>> listUserAccounts(@AuthenticationPrincipal CustomUserDetails userDetails) {
         List<AccountResponseDTO> listAccount = accountService.listUserAccounts(userDetails.getId());
         return ResponseEntity.ok(listAccount);
+    }
+
+    // Get User Account By ID
+    @GetMapping("/{accountId}")
+    public ResponseEntity getAccountById(
+            @PathVariable("accountId") UUID accountId,
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
+        return ResponseEntity.ok(accountService.getAccountById(accountId, userDetails.getId()));
     }
 }

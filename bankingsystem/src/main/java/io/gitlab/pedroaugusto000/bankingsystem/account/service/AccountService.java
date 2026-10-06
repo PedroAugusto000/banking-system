@@ -7,6 +7,7 @@ import io.gitlab.pedroaugusto000.bankingsystem.account.model.Account;
 import io.gitlab.pedroaugusto000.bankingsystem.account.model.enums.AccountStatus;
 import io.gitlab.pedroaugusto000.bankingsystem.account.repository.AccountRepository;
 import io.gitlab.pedroaugusto000.bankingsystem.application.exception.ResourceNotFoundException;
+import io.gitlab.pedroaugusto000.bankingsystem.auth.security.CustomUserDetails;
 import io.gitlab.pedroaugusto000.bankingsystem.user.model.User;
 import io.gitlab.pedroaugusto000.bankingsystem.user.repository.UserRepository;
 import org.springframework.data.domain.Sort;
@@ -58,6 +59,18 @@ public class AccountService {
     public List<AccountResponseDTO> listUserAccounts(UUID userId) {
         List<Account> accountList = accountRepository.findAllByUserIdOrderByCreatedAtAsc(userId);
         return accountList.stream().map(AccountResponseDTO::from).toList();
+    }
+
+    // Get user account by ID
+    @Transactional(readOnly = true)
+    public AccountResponseDTO getAccountById(UUID accountId, UUID userId) {
+        Account findAccount = accountRepository.findById(accountId).orElseThrow(
+                () -> new ResourceNotFoundException("Account not found.", "Account not found."));
+
+        if(!findAccount.getUser().getId().equals(userId)) {
+            throw new ResourceNotFoundException("Account not found.", "Account not found.");
+        }
+        return AccountResponseDTO.from(findAccount);
     }
 
     // Private methods - utils

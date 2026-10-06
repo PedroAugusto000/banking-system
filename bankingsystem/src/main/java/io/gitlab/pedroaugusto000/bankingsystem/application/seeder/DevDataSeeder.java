@@ -37,8 +37,18 @@ public class DevDataSeeder implements CommandLineRunner {
         );
         user.activate();
 
+        User user2 = new User(
+                "00000000002",
+                "User Test 2",
+                "usertest2@gmail.com",
+                passwordEncoder.encode("1411")
+        );
+        user2.activate();
+
         userRepository.save(user);
+        userRepository.save(user2);
 
         securityStateRepository.save(new UserSecurityState(user));
+        securityStateRepository.save(new UserSecurityState(user2));
     }
 }
