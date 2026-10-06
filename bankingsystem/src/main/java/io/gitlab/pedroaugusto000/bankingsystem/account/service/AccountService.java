@@ -9,10 +9,12 @@ import io.gitlab.pedroaugusto000.bankingsystem.account.repository.AccountReposit
 import io.gitlab.pedroaugusto000.bankingsystem.application.exception.ResourceNotFoundException;
 import io.gitlab.pedroaugusto000.bankingsystem.user.model.User;
 import io.gitlab.pedroaugusto000.bankingsystem.user.repository.UserRepository;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -49,6 +51,13 @@ public class AccountService {
         Account saveAccount = accountRepository.save(account);
 
         return AccountResponseDTO.from(saveAccount);
+    }
+
+    // List user account
+    @Transactional(readOnly = true)
+    public List<AccountResponseDTO> listUserAccounts(UUID userId) {
+        List<Account> accountList = accountRepository.findAllByUserIdOrderByCreatedAtAsc(userId);
+        return accountList.stream().map(AccountResponseDTO::from).toList();
     }
 
     // Private methods - utils
