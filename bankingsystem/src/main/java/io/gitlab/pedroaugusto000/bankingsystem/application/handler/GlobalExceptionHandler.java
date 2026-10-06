@@ -51,7 +51,7 @@ public class GlobalExceptionHandler {
                 ex.getCode()
         );
 
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(body);
+        return ResponseEntity.status(ex.getStatus()).body(body);
     }
 
     @ExceptionHandler(InvalidCredentialsException.class)
