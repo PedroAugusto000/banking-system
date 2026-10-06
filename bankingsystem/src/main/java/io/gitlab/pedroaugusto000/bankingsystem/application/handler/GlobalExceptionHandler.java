@@ -106,4 +106,18 @@ public class GlobalExceptionHandler {
                 .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getRetryAfterSeconds()))
                 .body(body);
     }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ErrorResponseDTO> handleGenericInternalServerError(HttpServletRequest request) {
+        ErrorResponseDTO erro = new ErrorResponseDTO(
+                "Internal Server Error.",
+                HttpStatus.INTERNAL_SERVER_ERROR.value(),
+                "An unexpected error occurred. Please try again later.",
+                request.getRequestURI(),
+                Instant.now(),
+                "INTERNAL_ERROR"
+        );
+
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(erro);
+    }
 }
