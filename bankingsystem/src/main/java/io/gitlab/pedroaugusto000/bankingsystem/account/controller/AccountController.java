@@ -2,6 +2,7 @@ package io.gitlab.pedroaugusto000.bankingsystem.account.controller;
 
 import io.gitlab.pedroaugusto000.bankingsystem.account.dto.AccountRequestDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.account.dto.AccountResponseDTO;
+import io.gitlab.pedroaugusto000.bankingsystem.account.dto.BalanceResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.account.service.AccountService;
 import io.gitlab.pedroaugusto000.bankingsystem.application.dto.MessageResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.auth.security.CustomUserDetails;
@@ -43,11 +44,21 @@ public class AccountController {
 
     // Get User Account By ID
     @GetMapping("/{accountId}")
-    public ResponseEntity<AccountResponseDTO> getAccountById(
+    public ResponseEntity getAccountById(
             @PathVariable("accountId") UUID accountId,
             @AuthenticationPrincipal CustomUserDetails userDetails
     ) {
         return ResponseEntity.ok(accountService.getAccountById(accountId, userDetails.getId()));
+    }
+
+    // Get Account Balance
+    @GetMapping("/{accountId}/balance")
+    public ResponseEntity<BalanceResponseDTO> getAccountBalance(
+            @PathVariable("accountId") UUID accountId,
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
+        BalanceResponseDTO consultBalance = accountService.getAccountBalance(accountId, userDetails.getId());
+        return ResponseEntity.ok(consultBalance);
     }
 
     // Close Account - Request

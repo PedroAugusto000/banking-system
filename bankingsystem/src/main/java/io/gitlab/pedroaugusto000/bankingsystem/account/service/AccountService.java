@@ -2,6 +2,7 @@ package io.gitlab.pedroaugusto000.bankingsystem.account.service;
 
 import io.gitlab.pedroaugusto000.bankingsystem.account.dto.AccountRequestDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.account.dto.AccountResponseDTO;
+import io.gitlab.pedroaugusto000.bankingsystem.account.dto.BalanceResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.account.exception.AccountHasBalanceException;
 import io.gitlab.pedroaugusto000.bankingsystem.account.exception.AccountTypeAlreadyExistException;
 import io.gitlab.pedroaugusto000.bankingsystem.account.model.Account;
@@ -83,12 +84,30 @@ public class AccountService {
     @Transactional(readOnly = true)
     public AccountResponseDTO getAccountById(UUID accountId, UUID userId) {
         Account findAccount = accountRepository.findById(accountId).orElseThrow(
-                () -> accountNotFound());
+                () -> new ResourceNotFoundException("Account not found.", "Account not found."));
 
         if(!findAccount.getUser().getId().equals(userId)) {
-            throw accountNotFound();
+            throw new ResourceNotFoundException("Account not found.", "Account not found.");
         }
         return AccountResponseDTO.from(findAccount);
+    }
+
+    // Get Account Balance
+    @Transactional(readOnly = true)
+    public BalanceResponseDTO getAccountBalance(UUID accountId, UUID userId) {
+        Account findAccount = accountRepository.findById(accountId).orElseThrow(
+                () -> new ResourceNotFoundException("Account not found.", "Account not found."));
+
+        if(!findAccount.getUser().getId().equals(userId)) {
+            throw new ResourceNotFoundException("Account not found.", "Account not found.");
+        }
+
+        return new BalanceResponseDTO(
+                accountId,
+                findAccount.getAccountNumber(),
+                findAccount.getBalance(),
+                "BRL"
+        );
     }
 
     // Close Account (Request)
