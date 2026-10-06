@@ -88,4 +88,8 @@ public class Account {
     public Instant getCreatedAt() {
         return createdAt;
     }
+
+    public void closeAccount() {
+        this.status = AccountStatus.CLOSED;
+    }
 }

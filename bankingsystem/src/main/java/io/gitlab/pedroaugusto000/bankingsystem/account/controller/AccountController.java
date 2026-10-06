@@ -4,6 +4,7 @@ import io.gitlab.pedroaugusto000.bankingsystem.account.dto.AccountRequestDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.account.dto.AccountResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.account.dto.BalanceResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.account.service.AccountService;
+import io.gitlab.pedroaugusto000.bankingsystem.application.dto.MessageResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.auth.security.CustomUserDetails;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -43,7 +44,7 @@ public class AccountController {
 
     // Get User Account By ID
     @GetMapping("/{accountId}")
-    public ResponseEntity<AccountResponseDTO> getAccountById(
+    public ResponseEntity getAccountById(
             @PathVariable("accountId") UUID accountId,
             @AuthenticationPrincipal CustomUserDetails userDetails
     ) {
@@ -58,5 +59,15 @@ public class AccountController {
     ) {
         BalanceResponseDTO consultBalance = accountService.getAccountBalance(accountId, userDetails.getId());
         return ResponseEntity.ok(consultBalance);
+    }
+
+    // Close Account - Request
+    @PostMapping("/{accountId}/closure-request")
+    public ResponseEntity<MessageResponseDTO> closeAccountRequest(
+            @PathVariable("accountId") UUID accountId,
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
+        MessageResponseDTO closureRequest = accountService.closeAccountRequest(accountId, userDetails.getId());
+        return ResponseEntity.accepted().body(closureRequest);
     }
 }

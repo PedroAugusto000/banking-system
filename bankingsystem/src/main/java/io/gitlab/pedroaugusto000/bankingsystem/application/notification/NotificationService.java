@@ -5,4 +5,5 @@ public interface NotificationService {
     void sendDuplicateRegistrationAlert(String recipient);
     void sendActivationEmail(String recipient, String activationToken);
     void sendCodeEmailChange(String recipient, String changeCode);
+    void sendAccountCodeClosure(String recipient, String codeClosure);
 }

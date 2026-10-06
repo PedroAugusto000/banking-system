@@ -3,11 +3,16 @@ package io.gitlab.pedroaugusto000.bankingsystem.account.service;
 import io.gitlab.pedroaugusto000.bankingsystem.account.dto.AccountRequestDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.account.dto.AccountResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.account.dto.BalanceResponseDTO;
+import io.gitlab.pedroaugusto000.bankingsystem.account.exception.AccountHasBalanceException;
 import io.gitlab.pedroaugusto000.bankingsystem.account.exception.AccountTypeAlreadyExistException;
 import io.gitlab.pedroaugusto000.bankingsystem.account.model.Account;
+import io.gitlab.pedroaugusto000.bankingsystem.account.model.AccountToken;
 import io.gitlab.pedroaugusto000.bankingsystem.account.model.enums.AccountStatus;
 import io.gitlab.pedroaugusto000.bankingsystem.account.repository.AccountRepository;
+import io.gitlab.pedroaugusto000.bankingsystem.account.repository.AccountTokenRepository;
+import io.gitlab.pedroaugusto000.bankingsystem.application.dto.MessageResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.application.exception.ResourceNotFoundException;
+import io.gitlab.pedroaugusto000.bankingsystem.application.notification.NotificationService;
 import io.gitlab.pedroaugusto000.bankingsystem.auth.security.CustomUserDetails;
 import io.gitlab.pedroaugusto000.bankingsystem.user.model.User;
 import io.gitlab.pedroaugusto000.bankingsystem.user.repository.UserRepository;
@@ -15,7 +20,14 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 
@@ -24,12 +36,18 @@ public class AccountService {
 
     private final AccountRepository accountRepository;
     private final UserRepository userRepository;
+    private final NotificationService notificationService;
+    private final AccountTokenRepository accountTokenRepository;
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    public AccountService(AccountRepository accountRepository, UserRepository userRepository) {
+    private static final long CODE_CLOSURE_EXPIRES_AT_MINUTES = 5;
+
+    public AccountService(AccountRepository accountRepository, UserRepository userRepository, NotificationService notificationService, AccountTokenRepository accountTokenRepository) {
         this.accountRepository = accountRepository;
         this.userRepository = userRepository;
+        this.notificationService = notificationService;
+        this.accountTokenRepository = accountTokenRepository;
     }
 
     // Open banking account
@@ -92,8 +110,61 @@ public class AccountService {
         );
     }
 
+    // Close Account (Request)
+    @Transactional
+    public MessageResponseDTO closeAccountRequest(UUID accountId, UUID userId) {
+        Account account = accountRepository.findById(accountId).orElseThrow(
+                () -> accountNotFound());
+
+        // Verify user account - It's not the user? not found
+        if(!userId.equals(account.getUser().getId())) {
+            throw accountNotFound();
+        }
+
+        if (account.getStatus() == AccountStatus.CLOSED) {
+            throw new IllegalStateException("Account already closed.");
+        }
+
+        if(account.getBalance().compareTo(BigDecimal.ZERO) != 0) {
+            throw new AccountHasBalanceException();
+        }
+
+        AccountToken accountToken = new AccountToken(account);
+
+        // Generate token code
+        String code = String.format("%06d", new SecureRandom().nextInt(1_000_000));
+        String codeHash = generateTokenHash(code);
+
+        Instant codeClosureExpiresAt = Instant.now().plus(CODE_CLOSURE_EXPIRES_AT_MINUTES, ChronoUnit.MINUTES);
+
+        accountToken.setCodeHashClosureRequest(codeHash);
+        accountToken.setCodeClosureRequestExpiresAt(codeClosureExpiresAt);
+
+        String recipientEmail = account.getUser().getEmail();
+
+        accountTokenRepository.save(accountToken);
+
+        notificationService.sendAccountCodeClosure(recipientEmail, code);
+
+        return new MessageResponseDTO("A confirmation email has been sent. The link expires in 30 minutes.");
+    }
+
     // Private methods - utils
     private String generateAccountNumber() {
         return String.format("%09d", RANDOM.nextInt(1_000_000_000));
+    }
+
+    private String generateTokenHash(String code) {
+        try{
+            MessageDigest messageDigest = MessageDigest.getInstance("SHA-256");
+            byte[] hashBytes = messageDigest.digest(code.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hashBytes);
+        }catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("SHA-256 Algorithm failed", ex);
+        }
+    }
+
+    private ResourceNotFoundException accountNotFound() {
+        return new ResourceNotFoundException("Account not found.", "Account not found.");
     }
 }
