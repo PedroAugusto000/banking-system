@@ -44,4 +44,12 @@ public class AccountToken {
     public void setCodeClosureRequestExpiresAt(Instant codeClosureRequestExpiresAt) {
         this.codeClosureRequestExpiresAt = codeClosureRequestExpiresAt;
     }
+
+    public String getCodeHashClosureRequest() {
+        return codeHashClosureRequest;
+    }
+
+    public Instant getCodeClosureRequestExpiresAt() {
+        return codeClosureRequestExpiresAt;
+    }
 }
