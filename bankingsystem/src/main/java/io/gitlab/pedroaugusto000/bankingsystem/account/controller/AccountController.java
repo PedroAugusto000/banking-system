@@ -3,7 +3,9 @@ package io.gitlab.pedroaugusto000.bankingsystem.account.controller;
 import io.gitlab.pedroaugusto000.bankingsystem.account.dto.AccountRequestDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.account.dto.AccountResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.account.dto.BalanceResponseDTO;
+import io.gitlab.pedroaugusto000.bankingsystem.account.dto.ClosureAccountResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.account.service.AccountService;
+import io.gitlab.pedroaugusto000.bankingsystem.application.dto.CodeRequestDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.application.dto.MessageResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.auth.security.CustomUserDetails;
 import jakarta.validation.Valid;
@@ -69,5 +71,16 @@ public class AccountController {
     ) {
         MessageResponseDTO closureRequest = accountService.closeAccountRequest(accountId, userDetails.getId());
         return ResponseEntity.accepted().body(closureRequest);
+    }
+
+    // Close Account - Confirm
+    @PostMapping("/{accountId}/closure-confirmation")
+    public ResponseEntity<ClosureAccountResponseDTO> closeAccountConfirm(
+            @RequestBody @Valid CodeRequestDTO requestDTO,
+            @PathVariable("accountId") UUID accountId,
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
+        ClosureAccountResponseDTO closureConfirm = accountService.closeAccountConfirm(requestDTO, accountId, userDetails.getId());
+        return ResponseEntity.ok(closureConfirm);
     }
 }

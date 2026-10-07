@@ -89,6 +89,10 @@ public class Account {
         return createdAt;
     }
 
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+
     public void closeAccount() {
         this.status = AccountStatus.CLOSED;
     }

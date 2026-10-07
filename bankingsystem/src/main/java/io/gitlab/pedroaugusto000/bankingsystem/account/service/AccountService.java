@@ -3,13 +3,17 @@ package io.gitlab.pedroaugusto000.bankingsystem.account.service;
 import io.gitlab.pedroaugusto000.bankingsystem.account.dto.AccountRequestDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.account.dto.AccountResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.account.dto.BalanceResponseDTO;
+import io.gitlab.pedroaugusto000.bankingsystem.account.dto.ClosureAccountResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.account.exception.AccountHasBalanceException;
 import io.gitlab.pedroaugusto000.bankingsystem.account.exception.AccountTypeAlreadyExistException;
+import io.gitlab.pedroaugusto000.bankingsystem.account.exception.ExpiredClosureCodeException;
+import io.gitlab.pedroaugusto000.bankingsystem.account.exception.InvalidClosureCodeException;
 import io.gitlab.pedroaugusto000.bankingsystem.account.model.Account;
 import io.gitlab.pedroaugusto000.bankingsystem.account.model.AccountToken;
 import io.gitlab.pedroaugusto000.bankingsystem.account.model.enums.AccountStatus;
 import io.gitlab.pedroaugusto000.bankingsystem.account.repository.AccountRepository;
 import io.gitlab.pedroaugusto000.bankingsystem.account.repository.AccountTokenRepository;
+import io.gitlab.pedroaugusto000.bankingsystem.application.dto.CodeRequestDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.application.dto.MessageResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.application.exception.ResourceNotFoundException;
 import io.gitlab.pedroaugusto000.bankingsystem.application.notification.NotificationService;
@@ -147,6 +151,47 @@ public class AccountService {
         notificationService.sendAccountCodeClosure(recipientEmail, code);
 
         return new MessageResponseDTO("A confirmation email has been sent. The link expires in 30 minutes.");
+    }
+
+    // Close Account - Confirm
+    @Transactional
+    public ClosureAccountResponseDTO closeAccountConfirm(CodeRequestDTO requestDTO, UUID accountId, UUID userId) {
+
+        Account account = accountRepository.findById(accountId).orElseThrow(
+                () -> accountNotFound());
+
+        if(!userId.equals(account.getUser().getId())) {
+            throw accountNotFound();
+        }
+
+        AccountToken accountToken = accountTokenRepository.findById(accountId).orElse(null);
+
+        String codeHash = generateTokenHash(requestDTO.code());
+
+        if(!accountToken.getCodeHashClosureRequest().equals(codeHash)) {
+            throw new InvalidClosureCodeException();
+        }
+
+        // Verify expireAt
+        Instant expireAt = accountToken.getCodeClosureRequestExpiresAt();
+        boolean codeIsExpired = expireAt.isBefore(Instant.now()); // It's expired == true
+        if(codeIsExpired) {
+            throw new ExpiredClosureCodeException();
+        }
+
+        account.closeAccount();
+
+        accountToken.setCodeHashClosureRequest(null);
+        accountToken.setCodeClosureRequestExpiresAt(null);
+
+        accountTokenRepository.save(accountToken);
+
+        return new ClosureAccountResponseDTO(
+                accountId,
+                account.getAccountNumber(),
+                account.getStatus(),
+                account.getUpdatedAt()
+        );
     }
 
     // Private methods - utils
