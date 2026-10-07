@@ -1,5 +1,8 @@
 package io.gitlab.pedroaugusto000.bankingsystem.user.service;
 
+import io.gitlab.pedroaugusto000.bankingsystem.account.model.Account;
+import io.gitlab.pedroaugusto000.bankingsystem.account.model.enums.AccountStatus;
+import io.gitlab.pedroaugusto000.bankingsystem.account.repository.AccountRepository;
 import io.gitlab.pedroaugusto000.bankingsystem.application.dto.MessageResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.application.exception.ResourceNotFoundException;
 import io.gitlab.pedroaugusto000.bankingsystem.application.notification.NotificationService;
@@ -13,6 +16,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -20,6 +24,7 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -30,6 +35,7 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final NotificationService notificationService;
     private final SecurityStateRepository securityStateRepository;
+    private final AccountRepository accountRepository;
 
     private static final MessageResponseDTO GENERIC_RESPONSE = new MessageResponseDTO("If the register is possible you'll receive a email with instructions.");
 
@@ -38,11 +44,12 @@ public class UserService {
 
     private static final long CHANGE_EMAIL_VERIFICATION_CODE_EXPIRES_IN_MINUTES = 15;
 
-    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, NotificationService notificationService, SecurityStateRepository securityStateRepository) {
+    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, NotificationService notificationService, SecurityStateRepository securityStateRepository, AccountRepository accountRepository) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.notificationService = notificationService;
         this.securityStateRepository = securityStateRepository;
+        this.accountRepository = accountRepository;
     }
 
     // Create user
@@ -199,6 +206,25 @@ public class UserService {
         userSecurityState.setChangeEmailVerificationCodeExpiresAt(null);
 
         return new MessageResponseDTO("Email change successfully.");
+    }
+
+    // Deactivate User
+    @Transactional
+    public void deactivateUser(UUID userId) {
+        User user = userRepository.findById(userId).orElseThrow(
+                () -> new ResourceNotFoundException("User Not Found.", "User not found."));
+
+        List<Account> activeAccounts =
+                accountRepository.findByUserIdAndStatus(userId, AccountStatus.ACTIVE);
+
+        boolean hasNonZeroBalance = activeAccounts.stream()
+                .anyMatch(a -> a.getBalance().compareTo(BigDecimal.ZERO) != 0);
+
+        if (hasNonZeroBalance) {
+            throw new ActiveAccountWithBalanceException();
+        }
+
+        user.deactivate();
     }
 
     // Private methods - Utils
