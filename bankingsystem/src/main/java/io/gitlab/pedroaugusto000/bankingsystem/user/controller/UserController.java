@@ -66,4 +66,10 @@ public class UserController {
         return ResponseEntity.ok(confirmEmail);
 
     }
+
+    @DeleteMapping("/me")
+    public ResponseEntity<Void> deactivateUser(@AuthenticationPrincipal CustomUserDetails userDetails) {
+        userService.deactivateUser(userDetails.getId());
+        return ResponseEntity.noContent().build();
+    }
 }

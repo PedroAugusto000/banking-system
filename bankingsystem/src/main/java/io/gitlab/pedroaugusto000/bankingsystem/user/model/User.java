@@ -84,10 +84,6 @@ public class User {
         this.status = status;
     }
 
-    public void activate() {
-        this.status = Status.ACTIVE;
-    }
-
     public Instant getCreatedAt() {
         return createdAt;
     }
@@ -98,6 +94,10 @@ public class User {
 
     public Integer getTokenVersion() {
         return tokenVersion;
+    }
+
+    public void activate() {
+        this.status = Status.ACTIVE;
     }
 
     public void invalidateSessions() {
@@ -126,6 +126,11 @@ public class User {
             throw new IllegalArgumentException("Password hash must not be blank.");
         }
         this.passwordHash = newPasswordHash;
+        invalidateSessions();
+    }
+
+    public void deactivate() {
+        this.status = Status.INACTIVE;
         invalidateSessions();
     }
 }
