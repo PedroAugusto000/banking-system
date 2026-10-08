@@ -3,6 +3,8 @@ package io.gitlab.pedroaugusto000.bankingsystem.transaction.model;
 import io.gitlab.pedroaugusto000.bankingsystem.transaction.model.enums.TransactionStatus;
 import io.gitlab.pedroaugusto000.bankingsystem.transaction.model.enums.TransactionType;
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
@@ -32,10 +34,12 @@ public class Transaction {
     private String currency = "BRL";
 
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
     @Column(name = "transaction_type", nullable = false)
     private TransactionType type;
 
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
     @Column(name = "transaction_status", nullable = false)
     private TransactionStatus status;
 
