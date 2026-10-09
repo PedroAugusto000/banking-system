@@ -104,4 +104,8 @@ public class Account {
     public void deposit(BigDecimal amount) {
         this.balance = this.getBalance().add(amount);
     }
+
+    public void withdraw(BigDecimal amount) {
+        this.balance = this.getBalance().subtract(amount);
+    }
 }
