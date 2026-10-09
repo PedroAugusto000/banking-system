@@ -1,0 +1,64 @@
+package io.gitlab.pedroaugusto000.bankingsystem.transaction.service;
+
+import io.gitlab.pedroaugusto000.bankingsystem.account.model.Account;
+import io.gitlab.pedroaugusto000.bankingsystem.account.model.enums.AccountStatus;
+import io.gitlab.pedroaugusto000.bankingsystem.account.repository.AccountRepository;
+import io.gitlab.pedroaugusto000.bankingsystem.application.exception.ResourceNotFoundException;
+import io.gitlab.pedroaugusto000.bankingsystem.transaction.dto.TransactionRequestDTO;
+import io.gitlab.pedroaugusto000.bankingsystem.transaction.dto.TransactionResponseDTO;
+import io.gitlab.pedroaugusto000.bankingsystem.transaction.exception.AccountNotActiveException;
+import io.gitlab.pedroaugusto000.bankingsystem.transaction.model.Transaction;
+import io.gitlab.pedroaugusto000.bankingsystem.transaction.model.enums.TransactionStatus;
+import io.gitlab.pedroaugusto000.bankingsystem.transaction.model.enums.TransactionType;
+import io.gitlab.pedroaugusto000.bankingsystem.transaction.repository.TransactionRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.UUID;
+
+@Service
+public class TransactionService {
+
+    private static final String DEFAULT_CURRENCY = "BRL";
+
+    private final TransactionRepository transactionRepository;
+    private final AccountRepository accountRepository;
+
+    public TransactionService(TransactionRepository transactionRepository, AccountRepository accountRepository) {
+        this.transactionRepository = transactionRepository;
+        this.accountRepository = accountRepository;
+    }
+
+    @Transactional
+    public TransactionResponseDTO depositFund(TransactionRequestDTO requestDTO, UUID userId) {
+
+        Account destinationAccount = accountRepository.findById(requestDTO.toAccountId())
+                .orElseThrow(this::accountNotFound);
+
+        if (destinationAccount.getStatus() != AccountStatus.ACTIVE) {
+            throw new AccountNotActiveException();
+        }
+
+        destinationAccount.deposit(requestDTO.amount());
+        accountRepository.save(destinationAccount);
+
+        Transaction transaction = new Transaction(
+                null,
+                requestDTO.toAccountId(),
+                requestDTO.amount(),
+                DEFAULT_CURRENCY,
+                TransactionType.DEPOSIT,
+                TransactionStatus.COMPLETED,
+                requestDTO.description()
+        );
+
+        transactionRepository.save(transaction);
+
+        return TransactionResponseDTO.from(transaction);
+    }
+
+    // Private methods - Utils
+    private ResourceNotFoundException accountNotFound() {
+        return new ResourceNotFoundException("Account not found.", "Account not found.");
+    }
+}

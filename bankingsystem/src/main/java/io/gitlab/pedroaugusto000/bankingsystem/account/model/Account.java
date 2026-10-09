@@ -4,6 +4,8 @@ import io.gitlab.pedroaugusto000.bankingsystem.account.model.enums.AccountType;
 import io.gitlab.pedroaugusto000.bankingsystem.account.model.enums.AccountStatus;
 import io.gitlab.pedroaugusto000.bankingsystem.user.model.User;
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
@@ -28,6 +30,7 @@ public class Account {
     private String accountNumber;
 
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
     @Column(name = "account_type", nullable = false)
     private AccountType accountType;
 
@@ -35,6 +38,7 @@ public class Account {
     private BigDecimal balance;
 
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
     @Column(nullable = false)
     private AccountStatus status;
 
@@ -95,5 +99,9 @@ public class Account {
 
     public void closeAccount() {
         this.status = AccountStatus.CLOSED;
+    }
+
+    public void deposit(BigDecimal amount) {
+        this.balance = this.getBalance().add(amount);
     }
 }

@@ -6,10 +6,12 @@ import io.gitlab.pedroaugusto000.bankingsystem.application.dto.FieldErrorDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.application.exception.BusinessException;
 import io.gitlab.pedroaugusto000.bankingsystem.auth.exception.InvalidCredentialsException;
 import io.gitlab.pedroaugusto000.bankingsystem.auth.exception.UserLockedException;
+import io.gitlab.pedroaugusto000.bankingsystem.transaction.exception.ConcurrentTransactionException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -105,6 +107,20 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                 .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getRetryAfterSeconds()))
                 .body(body);
+    }
+
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<ErrorResponseDTO> handleOptimisticLock(HttpServletRequest request) {
+        ConcurrentTransactionException ex = new ConcurrentTransactionException();
+        ErrorResponseDTO body = new ErrorResponseDTO(
+                ex.getTitle(),
+                ex.getStatus().value(),
+                ex.getMessage(),
+                request.getRequestURI(),
+                Instant.now(),
+                ex.getCode()
+        );
+        return ResponseEntity.status(ex.getStatus()).body(body);
     }
 
     @ExceptionHandler(Exception.class)

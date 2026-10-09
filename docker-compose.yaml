@@ -6,3 +6,37 @@ services:
     ports:
       - "8025:8025"
       - "1025:1025"
+
+  postgres:
+    image: postgres:16
+    container_name: bankingsystem-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: bankingsystem
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - bankingsystem-network
+
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: bankingsystem-pgadmin
+    ports:
+      - "5050:80"
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@admin.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+    depends_on:
+      - postgres
+    networks:
+      - bankingsystem-network
+
+networks:
+  bankingsystem-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
