@@ -52,5 +52,49 @@ public class Transaction {
 
     protected Transaction() {}
 
+    public Transaction(UUID fromAccountId, UUID toAccountId, BigDecimal amount, String currency, TransactionType type, TransactionStatus status, String description) {
+        this.fromAccountId = fromAccountId;
+        this.toAccountId = toAccountId;
+        this.amount = amount;
+        this.currency = currency;
+        this.type = type;
+        this.status = status;
+        this.description = description;
+    }
 
+    public UUID getId() {
+        return id;
+    }
+
+    public UUID getFromAccountId() {
+        return fromAccountId;
+    }
+
+    public UUID getToAccountId() {
+        return toAccountId;
+    }
+
+    public BigDecimal getAmount() {
+        return amount;
+    }
+
+    public String getCurrency() {
+        return currency;
+    }
+
+    public TransactionType getType() {
+        return type;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public TransactionStatus getStatus() {
+        return status;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
 }
