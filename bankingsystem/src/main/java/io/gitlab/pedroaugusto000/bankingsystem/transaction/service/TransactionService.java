@@ -4,9 +4,11 @@ import io.gitlab.pedroaugusto000.bankingsystem.account.model.Account;
 import io.gitlab.pedroaugusto000.bankingsystem.account.model.enums.AccountStatus;
 import io.gitlab.pedroaugusto000.bankingsystem.account.repository.AccountRepository;
 import io.gitlab.pedroaugusto000.bankingsystem.application.exception.ResourceNotFoundException;
-import io.gitlab.pedroaugusto000.bankingsystem.transaction.dto.TransactionRequestDTO;
+import io.gitlab.pedroaugusto000.bankingsystem.transaction.dto.DepositRequestDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.transaction.dto.TransactionResponseDTO;
+import io.gitlab.pedroaugusto000.bankingsystem.transaction.dto.WithdrawRequestDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.transaction.exception.AccountNotActiveException;
+import io.gitlab.pedroaugusto000.bankingsystem.transaction.exception.InsufficientBalanceException;
 import io.gitlab.pedroaugusto000.bankingsystem.transaction.model.Transaction;
 import io.gitlab.pedroaugusto000.bankingsystem.transaction.model.enums.TransactionStatus;
 import io.gitlab.pedroaugusto000.bankingsystem.transaction.model.enums.TransactionType;
@@ -30,7 +32,7 @@ public class TransactionService {
     }
 
     @Transactional
-    public TransactionResponseDTO depositFund(TransactionRequestDTO requestDTO, UUID userId) {
+    public TransactionResponseDTO depositFund(DepositRequestDTO requestDTO, UUID userId) {
 
         Account destinationAccount = accountRepository.findById(requestDTO.toAccountId())
                 .orElseThrow(this::accountNotFound);
@@ -53,6 +55,40 @@ public class TransactionService {
         );
 
         transactionRepository.save(transaction);
+
+        return TransactionResponseDTO.from(transaction);
+    }
+
+    @Transactional
+    public TransactionResponseDTO withdrawFund(WithdrawRequestDTO requestDTO, UUID userId) {
+        Account account = accountRepository.findById(requestDTO.fromAccountId()).orElseThrow(this::accountNotFound);
+
+        UUID userAccount = account.getUser().getId();
+
+        if(!userAccount.equals(userId)) {
+            throw accountNotFound();
+        }
+
+        if (account.getStatus() != AccountStatus.ACTIVE) {
+            throw new AccountNotActiveException();
+        }
+
+        if(requestDTO.amount().compareTo(account.getBalance()) > 0) {
+            throw new InsufficientBalanceException();
+        }
+        Transaction transaction = new Transaction(
+                requestDTO.fromAccountId(),
+                null,
+                requestDTO.amount(),
+                DEFAULT_CURRENCY,
+                TransactionType.WITHDRAWAL,
+                TransactionStatus.COMPLETED,
+                requestDTO.description()
+        );
+
+        transactionRepository.save(transaction);
+
+        account.withdraw(requestDTO.amount());
 
         return TransactionResponseDTO.from(transaction);
     }

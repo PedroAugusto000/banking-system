@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.util.UUID;
 
-public record TransactionRequestDTO(
+public record DepositRequestDTO(
 
         @NotNull(message = "To account ID is required.")
         UUID toAccountId,
