@@ -100,4 +100,8 @@ public class Account {
     public void closeAccount() {
         this.status = AccountStatus.CLOSED;
     }
+
+    public void deposit(BigDecimal amount) {
+        this.balance = this.getBalance().add(amount);
+    }
 }
