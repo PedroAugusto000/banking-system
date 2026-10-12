@@ -3,16 +3,18 @@ package io.gitlab.pedroaugusto000.bankingsystem.transaction.controller;
 import io.gitlab.pedroaugusto000.bankingsystem.auth.security.CustomUserDetails;
 import io.gitlab.pedroaugusto000.bankingsystem.transaction.dto.DepositRequestDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.transaction.dto.TransactionResponseDTO;
+import io.gitlab.pedroaugusto000.bankingsystem.transaction.dto.TransferFundRequestDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.transaction.dto.WithdrawRequestDTO;
+import io.gitlab.pedroaugusto000.bankingsystem.transaction.model.Transaction;
 import io.gitlab.pedroaugusto000.bankingsystem.transaction.service.TransactionService;
 import jakarta.validation.Valid;
+import org.apache.coyote.Response;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/transactions")
@@ -40,5 +42,15 @@ public class TransactionController {
     ) {
         TransactionResponseDTO withdraw = transactionService.withdrawFund(requestDTO, userDetails.getId());
         return ResponseEntity.status(HttpStatus.CREATED).body(withdraw);
+    }
+
+    @PostMapping("/transfer/{accountId}")
+    public ResponseEntity<TransactionResponseDTO> transferFund(
+            @PathVariable("accountId") UUID accountId,
+            @RequestBody @Valid TransferFundRequestDTO requestDTO,
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
+        TransactionResponseDTO transference = transactionService.transferFund(accountId, requestDTO, userDetails.getId());
+        return ResponseEntity.status(HttpStatus.CREATED).body(transference);
     }
 }
