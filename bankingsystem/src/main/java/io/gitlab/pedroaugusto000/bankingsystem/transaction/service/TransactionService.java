@@ -6,9 +6,11 @@ import io.gitlab.pedroaugusto000.bankingsystem.account.repository.AccountReposit
 import io.gitlab.pedroaugusto000.bankingsystem.application.exception.ResourceNotFoundException;
 import io.gitlab.pedroaugusto000.bankingsystem.transaction.dto.DepositRequestDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.transaction.dto.TransactionResponseDTO;
+import io.gitlab.pedroaugusto000.bankingsystem.transaction.dto.TransferFundRequestDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.transaction.dto.WithdrawRequestDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.transaction.exception.AccountNotActiveException;
 import io.gitlab.pedroaugusto000.bankingsystem.transaction.exception.InsufficientBalanceException;
+import io.gitlab.pedroaugusto000.bankingsystem.transaction.exception.SameAccountTransferException;
 import io.gitlab.pedroaugusto000.bankingsystem.transaction.model.Transaction;
 import io.gitlab.pedroaugusto000.bankingsystem.transaction.model.enums.TransactionStatus;
 import io.gitlab.pedroaugusto000.bankingsystem.transaction.model.enums.TransactionType;
@@ -16,7 +18,12 @@ import io.gitlab.pedroaugusto000.bankingsystem.transaction.repository.Transactio
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class TransactionService {
@@ -89,6 +96,50 @@ public class TransactionService {
         transactionRepository.save(transaction);
 
         account.withdraw(requestDTO.amount());
+
+        return TransactionResponseDTO.from(transaction);
+    }
+
+    @Transactional
+    public TransactionResponseDTO transferFund(TransferFundRequestDTO requestDTO, UUID userId) {
+        BigDecimal amount = requestDTO.amount();
+
+        UUID sourceId = accountRepository.findIdByUserId(userId)
+                .orElseThrow(this::accountNotFound);
+        UUID destinationId = accountRepository.findIdByAccountNumber(requestDTO.toAccountNumber())
+                .orElseThrow(this::accountNotFound);
+
+        if (sourceId.equals(destinationId)) {
+            throw new SameAccountTransferException();
+        }
+
+        Map<UUID, Account> accounts = accountRepository
+                .findAllByIdForUpdate(List.of(sourceId, destinationId))
+                .stream()
+                .collect(Collectors.toMap(Account::getId, Function.identity()));
+
+        Account source = accounts.get(sourceId);
+        Account destination = accounts.get(destinationId);
+
+        if (source.getStatus() != AccountStatus.ACTIVE
+                || destination.getStatus() != AccountStatus.ACTIVE) {
+            throw new AccountNotActiveException();
+        }
+
+        source.debit(amount);
+        destination.credit(amount);
+
+        Transaction transaction = new Transaction(
+                sourceId,
+                destinationId,
+                amount,
+                DEFAULT_CURRENCY,
+                TransactionType.TRANSFER,
+                TransactionStatus.COMPLETED,
+                requestDTO.description()
+        );
+
+        transactionRepository.save(transaction);
 
         return TransactionResponseDTO.from(transaction);
     }
