@@ -10,15 +10,21 @@ import io.gitlab.pedroaugusto000.bankingsystem.transaction.dto.TransferFundReque
 import io.gitlab.pedroaugusto000.bankingsystem.transaction.dto.WithdrawRequestDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.transaction.exception.AccountNotActiveException;
 import io.gitlab.pedroaugusto000.bankingsystem.transaction.exception.InsufficientBalanceException;
+import io.gitlab.pedroaugusto000.bankingsystem.transaction.exception.InvalidDateRangeException;
 import io.gitlab.pedroaugusto000.bankingsystem.transaction.exception.SameAccountTransferException;
 import io.gitlab.pedroaugusto000.bankingsystem.transaction.model.Transaction;
 import io.gitlab.pedroaugusto000.bankingsystem.transaction.model.enums.TransactionStatus;
 import io.gitlab.pedroaugusto000.bankingsystem.transaction.model.enums.TransactionType;
 import io.gitlab.pedroaugusto000.bankingsystem.transaction.repository.TransactionRepository;
+import io.gitlab.pedroaugusto000.bankingsystem.transaction.repository.specs.TransactionSpecification;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -151,6 +157,27 @@ public class TransactionService {
                 .orElseThrow(this::transactionNotFound);
 
         return TransactionResponseDTO.from(transaction);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<TransactionResponseDTO> getStatement(UUID accountId, UUID userId,
+                                                     Instant startDate, Instant endDate,
+                                                     Pageable pageable) {
+
+        if (startDate != null && endDate != null && startDate.isAfter(endDate)) {
+            throw new InvalidDateRangeException();
+        }
+
+        accountRepository.findIdByIdAndUserId(accountId, userId)
+                .orElseThrow(this::accountNotFound);
+
+        Specification<Transaction> spec = Specification
+                .where(TransactionSpecification.involvesAccount(accountId))
+                .and(TransactionSpecification.createdAtOrAfter(startDate))
+                .and(TransactionSpecification.createdAtOrBefore(endDate));
+
+        return transactionRepository.findAll(spec, pageable)
+                .map(t -> TransactionResponseDTO.from(t));
     }
 
     // Private methods - Utils

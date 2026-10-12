@@ -9,11 +9,17 @@ import io.gitlab.pedroaugusto000.bankingsystem.transaction.model.Transaction;
 import io.gitlab.pedroaugusto000.bankingsystem.transaction.service.TransactionService;
 import jakarta.validation.Valid;
 import org.apache.coyote.Response;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Instant;
 import java.util.UUID;
 
 @RestController
@@ -61,5 +67,19 @@ public class TransactionController {
     ) {
         TransactionResponseDTO findTransaction = transactionService.getTransactionDetails(transactionId, userDetails.getId());
         return ResponseEntity.ok(findTransaction);
+    }
+
+    @GetMapping("/statement/{accountId}")
+    public ResponseEntity<Page<TransactionResponseDTO>> getStatement(
+            @PathVariable UUID accountId,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant startDate,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant endDate,
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+
+        return ResponseEntity.ok(
+                transactionService.getStatement(accountId, userDetails.getId(), startDate, endDate, pageable));
     }
 }
