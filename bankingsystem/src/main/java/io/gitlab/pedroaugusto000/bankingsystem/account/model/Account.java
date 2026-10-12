@@ -2,6 +2,7 @@ package io.gitlab.pedroaugusto000.bankingsystem.account.model;
 
 import io.gitlab.pedroaugusto000.bankingsystem.account.model.enums.AccountType;
 import io.gitlab.pedroaugusto000.bankingsystem.account.model.enums.AccountStatus;
+import io.gitlab.pedroaugusto000.bankingsystem.transaction.exception.InsufficientBalanceException;
 import io.gitlab.pedroaugusto000.bankingsystem.user.model.User;
 import jakarta.persistence.*;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -107,5 +108,14 @@ public class Account {
 
     public void withdraw(BigDecimal amount) {
         this.balance = this.getBalance().subtract(amount);
+    }
+
+    public void debit(BigDecimal amount) {
+        if (balance.compareTo(amount) < 0) throw new InsufficientBalanceException();
+        this.balance = balance.subtract(amount);
+    }
+
+    public void credit(BigDecimal amount) {
+        this.balance = balance.add(amount);
     }
 }
