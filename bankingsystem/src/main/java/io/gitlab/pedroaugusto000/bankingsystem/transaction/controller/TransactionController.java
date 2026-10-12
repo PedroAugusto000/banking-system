@@ -53,4 +53,13 @@ public class TransactionController {
         TransactionResponseDTO transference = transactionService.transferFund(accountId, requestDTO, userDetails.getId());
         return ResponseEntity.status(HttpStatus.CREATED).body(transference);
     }
+
+    @GetMapping("{transactionId}")
+    public ResponseEntity<TransactionResponseDTO> getTransactionDetails(
+            @PathVariable("transactionId") UUID transactionId,
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
+        TransactionResponseDTO findTransaction = transactionService.getTransactionDetails(transactionId, userDetails.getId());
+        return ResponseEntity.ok(findTransaction);
+    }
 }

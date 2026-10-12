@@ -144,8 +144,21 @@ public class TransactionService {
         return TransactionResponseDTO.from(transaction);
     }
 
+    @Transactional(readOnly = true)
+    public TransactionResponseDTO getTransactionDetails(UUID transactionId, UUID userID) {
+        Transaction transaction = transactionRepository
+                .findByIdAndParticipantUserId(transactionId, userID)
+                .orElseThrow(this::transactionNotFound);
+
+        return TransactionResponseDTO.from(transaction);
+    }
+
     // Private methods - Utils
     private ResourceNotFoundException accountNotFound() {
         return new ResourceNotFoundException("Account not found.", "Account not found.");
+    }
+
+    private ResourceNotFoundException transactionNotFound() {
+        return new ResourceNotFoundException("Transaction not found.", "Transaction not found.");
     }
 }
