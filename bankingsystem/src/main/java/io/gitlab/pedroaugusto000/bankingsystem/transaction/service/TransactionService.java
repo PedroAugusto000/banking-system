@@ -101,10 +101,10 @@ public class TransactionService {
     }
 
     @Transactional
-    public TransactionResponseDTO transferFund(TransferFundRequestDTO requestDTO, UUID userId) {
+    public TransactionResponseDTO transferFund(UUID accountId, TransferFundRequestDTO requestDTO, UUID userId) {
         BigDecimal amount = requestDTO.amount();
 
-        UUID sourceId = accountRepository.findIdByUserId(userId)
+        UUID sourceId = accountRepository.findIdByIdAndUserId(accountId, userId)
                 .orElseThrow(this::accountNotFound);
         UUID destinationId = accountRepository.findIdByAccountNumber(requestDTO.toAccountNumber())
                 .orElseThrow(this::accountNotFound);
