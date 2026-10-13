@@ -140,6 +140,10 @@ public class UserService {
 
         User user = findUserOrElseThrow(userId);
 
+        if(passwordEncoder.matches(requestDTO.currentPassword(), user.getPasswordHash())) {
+            throw new InvalidCurrentPasswordException();
+        }
+
         if(newEmail.equals(user.getEmail())) {
             throw new SameEmailException();
         }
@@ -167,11 +171,6 @@ public class UserService {
     @Transactional
     public MessageResponseDTO confirmChangeEmail(VerificationCodeEmailChangeDTO requestDTO, UUID userId) {
         User user = findUserOrElseThrow(userId);
-
-        // Password matches
-        if(!passwordEncoder.matches(requestDTO.currentPassword(), user.getPasswordHash())) {
-            throw new InvalidCurrentPasswordException();
-        }
 
         UserSecurityState userSecurityState = securityStateRepository.findById(userId).orElseThrow(this::securityStateNotFound);
 
