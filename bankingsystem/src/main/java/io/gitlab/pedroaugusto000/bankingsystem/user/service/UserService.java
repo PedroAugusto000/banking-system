@@ -37,7 +37,7 @@ public class UserService {
     private final SecurityStateRepository securityStateRepository;
     private final AccountRepository accountRepository;
 
-    private static final MessageResponseDTO GENERIC_RESPONSE = new MessageResponseDTO("If the register is possible you'll receive a email with instructions.");
+    private static final MessageResponseDTO GENERIC_RESPONSE = new MessageResponseDTO("If the register is possible you'll receive an email with instructions.");
 
     private static final long VERIFICATION_CODE_EXPIRES_IN_MINUTES = 15;
     private static final long VERIFICATION_CODE_RETRY_IN_SECONDS = 60;
@@ -152,7 +152,7 @@ public class UserService {
             throw new EmailInUseException();
         }
 
-        UserSecurityState userSecurityState = securityStateRepository.findById(user.getId()).orElse(null);
+        UserSecurityState userSecurityState = securityStateRepository.findById(user.getId()).orElseThrow(this::securityStateNotFound);
 
         String code = String.format("%06d", new SecureRandom().nextInt(1_000_000));
         String hashConfirmCode = generateTokenHash(code);
@@ -173,7 +173,7 @@ public class UserService {
         User user = userRepository.findById(userId).orElseThrow(
                 () -> new ResourceNotFoundException("User Not Found.", "User not found."));
 
-        UserSecurityState userSecurityState = securityStateRepository.findById(userId).orElse(null);
+        UserSecurityState userSecurityState = securityStateRepository.findById(userId).orElseThrow(this::securityStateNotFound);
 
         String confirmCode = generateTokenHash(requestDTO.code());
 
@@ -205,7 +205,7 @@ public class UserService {
         userSecurityState.setChangeEmailVerificationCodeHash(null);
         userSecurityState.setChangeEmailVerificationCodeExpiresAt(null);
 
-        return new MessageResponseDTO("Email change successfully.");
+        return new MessageResponseDTO("Email changed successfully.");
     }
 
     // Deactivate User
@@ -236,5 +236,9 @@ public class UserService {
         }catch (NoSuchAlgorithmException ex) {
             throw new IllegalStateException("SHA-256 Algorithm failed", ex);
         }
+    }
+
+    private ResourceNotFoundException securityStateNotFound() {
+        return new ResourceNotFoundException("User Security State Not Found.", "User Security State Not Found.");
     }
 }
