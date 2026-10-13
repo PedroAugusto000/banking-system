@@ -98,16 +98,14 @@ public class UserService {
     // Get current user profile
     @Transactional(readOnly = true)
     public UserResponseDTO getCurrentUserProfile(UUID userId) {
-        User user = userRepository.findById(userId).orElseThrow(
-                () -> new ResourceNotFoundException("User Not Found.", "User not found."));
+        User user = findUserOrElseThrow(userId);
         return UserResponseDTO.from(user);
     }
 
     // Update User Profile
     @Transactional
     public UserResponseDTO updateUserProfile(UserUpdateDTO requestDTO, UUID userId) {
-        User user = userRepository.findById(userId).orElseThrow(
-                () -> new ResourceNotFoundException("User Not Found.", "User not found."));
+        User user = findUserOrElseThrow(userId);
 
         user.setName(requestDTO.name());
         User userUpdate = userRepository.save(user);
@@ -117,8 +115,7 @@ public class UserService {
     // Change password
     @Transactional
     public void changePassword(UserChangePasswordDTO requestDTO, UUID userId) {
-        User user = userRepository.findById(userId).orElseThrow(
-                () -> new ResourceNotFoundException("User Not Found.", "User not found."));
+        User user = findUserOrElseThrow(userId);
 
         // (rawpassword, encodedPassword)
         boolean samePassword = passwordEncoder.matches(requestDTO.newPassword(), user.getPasswordHash());
@@ -141,8 +138,7 @@ public class UserService {
     public MessageResponseDTO changeEmail(UserChangeEmailDTO requestDTO, UUID userId) {
         String newEmail = requestDTO.newEmail();
 
-        User user = userRepository.findById(userId).orElseThrow(
-                () -> new ResourceNotFoundException("User Not Found.", "User not found."));
+        User user = findUserOrElseThrow(userId);
 
         if(newEmail.equals(user.getEmail())) {
             throw new SameEmailException();
@@ -170,8 +166,7 @@ public class UserService {
     // Confirm email change
     @Transactional
     public MessageResponseDTO confirmChangeEmail(VerificationCodeEmailChangeDTO requestDTO, UUID userId) {
-        User user = userRepository.findById(userId).orElseThrow(
-                () -> new ResourceNotFoundException("User Not Found.", "User not found."));
+        User user = findUserOrElseThrow(userId);
 
         // Password matches
         if(!passwordEncoder.matches(requestDTO.currentPassword(), user.getPasswordHash())) {
@@ -215,8 +210,7 @@ public class UserService {
     // Deactivate User
     @Transactional
     public void deactivateUser(UUID userId) {
-        User user = userRepository.findById(userId).orElseThrow(
-                () -> new ResourceNotFoundException("User Not Found.", "User not found."));
+        User user = findUserOrElseThrow(userId);
 
         List<Account> activeAccounts =
                 accountRepository.findByUserIdAndStatus(userId, AccountStatus.ACTIVE);
@@ -244,5 +238,13 @@ public class UserService {
 
     private ResourceNotFoundException securityStateNotFound() {
         return new ResourceNotFoundException("User Security State Not Found.", "User Security State Not Found.");
+    }
+
+    private ResourceNotFoundException userNotFound() {
+        return new ResourceNotFoundException("User Not Found.", "User Not Found.");
+    }
+
+    private User findUserOrElseThrow(UUID userId) {
+        return userRepository.findById(userId).orElseThrow(this::userNotFound);
     }
 }
