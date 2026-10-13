@@ -139,16 +139,16 @@ public class UserService {
     // Change Email Request
     @Transactional
     public MessageResponseDTO changeEmail(UserChangeEmailDTO requestDTO, UUID userId) {
+        String newEmail = requestDTO.newEmail();
+
         User user = userRepository.findById(userId).orElseThrow(
                 () -> new ResourceNotFoundException("User Not Found.", "User not found."));
 
-        boolean sameEmail = requestDTO.newEmail().equals(user.getEmail());
-
-        if(sameEmail) {
+        if(newEmail.equals(user.getEmail())) {
             throw new SameEmailException();
         }
 
-        if(userRepository.existsByEmail(requestDTO.newEmail())) {
+        if(userRepository.existsByEmail(newEmail)) {
             throw new EmailInUseException();
         }
 
@@ -157,11 +157,11 @@ public class UserService {
         String code = String.format("%06d", new SecureRandom().nextInt(1_000_000));
         String hashConfirmCode = generateTokenHash(code);
 
-        userSecurityState.setPendingEmailChange(requestDTO.newEmail());
+        userSecurityState.setPendingEmailChange(newEmail);
         userSecurityState.setChangeEmailVerificationCodeHash(hashConfirmCode);
         userSecurityState.setChangeEmailVerificationCodeExpiresAt(Instant.now().plus(CHANGE_EMAIL_VERIFICATION_CODE_EXPIRES_IN_MINUTES, ChronoUnit.MINUTES));
 
-        notificationService.sendCodeEmailChange(user.getEmail(), code);
+        notificationService.sendCodeEmailChange(newEmail, code);
 
 
         return new MessageResponseDTO("A code is sent to your email to confirm email change. The current email is only replaced after the code is confirmed.");
