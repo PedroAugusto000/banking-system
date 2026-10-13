@@ -173,11 +173,15 @@ public class UserService {
         User user = userRepository.findById(userId).orElseThrow(
                 () -> new ResourceNotFoundException("User Not Found.", "User not found."));
 
+        // Password matches
+        if(!passwordEncoder.matches(requestDTO.currentPassword(), user.getPasswordHash())) {
+            throw new InvalidCurrentPasswordException();
+        }
+
         UserSecurityState userSecurityState = securityStateRepository.findById(userId).orElseThrow(this::securityStateNotFound);
 
         String confirmCode = generateTokenHash(requestDTO.code());
 
-        // Exceptions - Business Rules Violations
         Instant expiresAt = userSecurityState.getChangeEmailVerificationCodeExpiresAt();
 
         if(expiresAt == null) {
