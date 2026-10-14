@@ -1,9 +1,11 @@
 package io.gitlab.pedroaugusto000.bankingsystem.user.model;
 
+import io.gitlab.pedroaugusto000.bankingsystem.user.exception.ChangeEmailBlockedException;
 import jakarta.persistence.*;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -51,6 +53,12 @@ public class UserSecurityState {
     @Column(name = "change_email_verification_code_expires_at")
     private Instant changeEmailVerificationCodeExpiresAt;
 
+    @Column(name = "change_email_request_attempts", nullable = false)
+    private int changeEmailRequestAttempts = 0;
+
+    @Column(name = "change_email_blocked_until")
+    private Instant changeEmailBlockedUntil;
+
     // Constructors
     protected UserSecurityState() {}
 
@@ -86,6 +94,7 @@ public class UserSecurityState {
     public Instant getChangeEmailVerificationCodeExpiresAt() {
         return changeEmailVerificationCodeExpiresAt;
     }
+
 
     // Setters
 
@@ -133,5 +142,35 @@ public class UserSecurityState {
 
     public boolean hasExpiredLock() {
         return lockedUntil != null && !lockedUntil.isAfter(Instant.now());
+    }
+
+    // === Change Email ===
+    private static final int CHANGE_EMAIL_MAX_ATTEMPTS = 5;
+    private static final Duration CHANGE_EMAIL_SUCCESS_COOLDOWN = Duration.ofMinutes(3);
+    private static final Duration CHANGE_EMAIL_LOCKOUT = Duration.ofMinutes(5);
+
+    public void assertChangeEmailNotBlocked(Instant now) {
+        if (changeEmailBlockedUntil != null && now.isBefore(changeEmailBlockedUntil)) {
+            throw new ChangeEmailBlockedException(changeEmailBlockedUntil);
+        }
+    }
+
+    public void registerChangeEmailRequestFailure(Instant now) {
+        this.changeEmailRequestAttempts++;
+        if (this.changeEmailRequestAttempts >= CHANGE_EMAIL_MAX_ATTEMPTS) {
+            this.changeEmailBlockedUntil = now.plus(CHANGE_EMAIL_LOCKOUT);
+            this.changeEmailRequestAttempts = 0;
+        }
+    }
+
+    public void registerChangeEmailRequestSuccess(Instant now) {
+        this.changeEmailRequestAttempts = 0;
+        this.changeEmailBlockedUntil = now.plus(CHANGE_EMAIL_SUCCESS_COOLDOWN);
+    }
+
+    public void startEmailChange(String newEmail, String codeHash, Instant expiresAt) {
+        this.pendingEmailChange = newEmail;
+        this.changeEmailVerificationCodeHash = codeHash;
+        this.changeEmailVerificationCodeExpiresAt = expiresAt;
     }
 }
