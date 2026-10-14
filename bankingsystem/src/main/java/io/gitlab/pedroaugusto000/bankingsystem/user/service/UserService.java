@@ -140,7 +140,7 @@ public class UserService {
 
         User user = findUserOrElseThrow(userId);
 
-        if(passwordEncoder.matches(requestDTO.currentPassword(), user.getPasswordHash())) {
+        if(!passwordEncoder.matches(requestDTO.currentPassword(), user.getPasswordHash())) {
             throw new InvalidCurrentPasswordException();
         }
 
@@ -194,14 +194,15 @@ public class UserService {
             throw new EmailAlreadyInUseException();
         }
 
-        // If everything it's ok
-        // Set the new email
+        String oldEmail = user.getEmail();
+
         user.changeEmail(userSecurityState.getPendingEmailChange());
 
-        // Clear the columns
         userSecurityState.setPendingEmailChange(null);
         userSecurityState.setChangeEmailVerificationCodeHash(null);
         userSecurityState.setChangeEmailVerificationCodeExpiresAt(null);
+
+        notificationService.sendEmailChangeAlert(oldEmail);
 
         return new MessageResponseDTO("Email changed successfully.");
     }
