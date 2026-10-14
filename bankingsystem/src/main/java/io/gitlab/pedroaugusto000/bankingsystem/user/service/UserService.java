@@ -136,13 +136,19 @@ public class UserService {
     }
 
     // Change Email Request
-    @Transactional
+    @Transactional(noRollbackFor = InvalidCurrentPasswordException.class)
     public MessageResponseDTO changeEmail(UserChangeEmailDTO requestDTO, UUID userId) {
+        Instant now = Instant.now();
         String newEmail = requestDTO.newEmail();
 
         User user = findUserOrElseThrow(userId);
+        UserSecurityState userSecurityState = securityStateRepository.findById(user.getId())
+                .orElseThrow(this::securityStateNotFound);
+
+        userSecurityState.assertChangeEmailNotBlocked(now);
 
         if(!passwordEncoder.matches(requestDTO.currentPassword(), user.getPasswordHash())) {
+            userSecurityState.registerChangeEmailRequestFailure(now);
             throw new InvalidCurrentPasswordException();
         }
 
@@ -154,17 +160,17 @@ public class UserService {
             throw new EmailInUseException();
         }
 
-        UserSecurityState userSecurityState = securityStateRepository.findById(user.getId()).orElseThrow(this::securityStateNotFound);
-
         String code = String.format("%06d", RANDOM.nextInt(1_000_000));
         String hashConfirmCode = generateTokenHash(code);
 
-        userSecurityState.setPendingEmailChange(newEmail);
-        userSecurityState.setChangeEmailVerificationCodeHash(hashConfirmCode);
-        userSecurityState.setChangeEmailVerificationCodeExpiresAt(Instant.now().plus(CHANGE_EMAIL_VERIFICATION_CODE_EXPIRES_IN_MINUTES, ChronoUnit.MINUTES));
+        userSecurityState.startEmailChange(
+                newEmail,
+                hashConfirmCode,
+                now.plus(CHANGE_EMAIL_VERIFICATION_CODE_EXPIRES_IN_MINUTES, ChronoUnit.MINUTES)
+        );
+        userSecurityState.registerChangeEmailRequestSuccess(now);
 
         notificationService.sendCodeEmailChange(newEmail, code);
-
 
         return new MessageResponseDTO("A code is sent to your email to confirm email change. The current email is only replaced after the code is confirmed.");
     }
