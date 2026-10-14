@@ -188,7 +188,13 @@ public class UserService {
             throw new ExpiredCodeException();
         }
 
-        if(!confirmCode.equals(userSecurityState.getChangeEmailVerificationCodeHash())) {
+        // Update: Compare hash with MessageDigest
+        String storedHash = userSecurityState.getChangeEmailVerificationCodeHash();
+
+        if(storedHash == null || !MessageDigest.isEqual(
+                confirmCode.getBytes(StandardCharsets.UTF_8),
+                storedHash.getBytes(StandardCharsets.UTF_8)
+        )) {
             throw new InvalidCodeEmailChangeException();
         }
 
