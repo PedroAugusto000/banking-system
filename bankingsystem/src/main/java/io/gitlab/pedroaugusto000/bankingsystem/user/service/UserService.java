@@ -44,6 +44,8 @@ public class UserService {
 
     private static final long CHANGE_EMAIL_VERIFICATION_CODE_EXPIRES_IN_MINUTES = 15;
 
+    private static final SecureRandom RANDOM = new SecureRandom();
+
     public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, NotificationService notificationService, SecurityStateRepository securityStateRepository, AccountRepository accountRepository) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
@@ -78,7 +80,7 @@ public class UserService {
 
         userRepository.save(user);
 
-        String code = String.format("%06d", new SecureRandom().nextInt(1_000_000));
+        String code = String.format("%06d", RANDOM.nextInt(1_000_000));
         String hashCode = generateTokenHash(code);
 
         Instant verificationCodeExpiresAt = Instant.now().plus(VERIFICATION_CODE_EXPIRES_IN_MINUTES, ChronoUnit.MINUTES);
@@ -154,7 +156,7 @@ public class UserService {
 
         UserSecurityState userSecurityState = securityStateRepository.findById(user.getId()).orElseThrow(this::securityStateNotFound);
 
-        String code = String.format("%06d", new SecureRandom().nextInt(1_000_000));
+        String code = String.format("%06d", RANDOM.nextInt(1_000_000));
         String hashConfirmCode = generateTokenHash(code);
 
         userSecurityState.setPendingEmailChange(newEmail);
