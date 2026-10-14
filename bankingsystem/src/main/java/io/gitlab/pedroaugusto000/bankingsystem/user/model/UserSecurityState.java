@@ -51,18 +51,16 @@ public class UserSecurityState {
     @Column(name = "change_email_verification_code_expires_at")
     private Instant changeEmailVerificationCodeExpiresAt;
 
+    // Constructors
     protected UserSecurityState() {}
 
     public UserSecurityState(User user) {
         this.user = user;
     }
 
+    // Getters
     public Instant getLockedUntil() {
         return lockedUntil;
-    }
-
-    public void setLockedUntil(Instant lockedUntil) {
-        this.lockedUntil = lockedUntil;
     }
 
     public UUID getUserId() {
@@ -77,10 +75,45 @@ public class UserSecurityState {
         return failedLoginAttempts;
     }
 
-    public void setFailedLoginAttempts(int failedLoginAttempts) {
-        this.failedLoginAttempts = failedLoginAttempts;
+    public String getChangeEmailVerificationCodeHash() {
+        return changeEmailVerificationCodeHash;
     }
 
+    public String getPendingEmailChange() {
+        return pendingEmailChange;
+    }
+
+    public Instant getChangeEmailVerificationCodeExpiresAt() {
+        return changeEmailVerificationCodeExpiresAt;
+    }
+
+    // Setters
+
+    public void setVerificationCodeHash(String verificationCodeHash) {
+        this.verificationCodeHash = verificationCodeHash;
+    }
+
+    public void setVerificationCodeExpiresAt(Instant verificationCodeExpiresAt) {
+        this.verificationCodeExpiresAt = verificationCodeExpiresAt;
+    }
+
+    public void setVerificationResendAvailableAt(Instant verificationResendAvailableAt) {
+        this.verificationResendAvailableAt = verificationResendAvailableAt;
+    }
+
+    public void setChangeEmailVerificationCodeHash(String changeEmailVerificationCodeHash) {
+        this.changeEmailVerificationCodeHash = changeEmailVerificationCodeHash;
+    }
+
+    public void setPendingEmailChange(String pendingEmailChange) {
+        this.pendingEmailChange = pendingEmailChange;
+    }
+
+    public void setChangeEmailVerificationCodeExpiresAt(Instant changeEmailVerificationCodeExpiresAt) {
+        this.changeEmailVerificationCodeExpiresAt = changeEmailVerificationCodeExpiresAt;
+    }
+
+    // Domain methods
     public void incrementFailedAttempts() {
         this.failedLoginAttempts++;
     }
@@ -100,41 +133,5 @@ public class UserSecurityState {
 
     public boolean hasExpiredLock() {
         return lockedUntil != null && !lockedUntil.isAfter(Instant.now());
-    }
-
-    public void setVerificationCodeHash(String verificationCodeHash) {
-        this.verificationCodeHash = verificationCodeHash;
-    }
-
-    public void setVerificationCodeExpiresAt(Instant verificationCodeExpiresAt) {
-        this.verificationCodeExpiresAt = verificationCodeExpiresAt;
-    }
-
-    public void setVerificationResendAvailableAt(Instant verificationResendAvailableAt) {
-        this.verificationResendAvailableAt = verificationResendAvailableAt;
-    }
-
-    public void setChangeEmailVerificationCodeHash(String changeEmailVerificationCodeHash) {
-        this.changeEmailVerificationCodeHash = changeEmailVerificationCodeHash;
-    }
-
-    public String getChangeEmailVerificationCodeHash() {
-        return changeEmailVerificationCodeHash;
-    }
-
-    public String getPendingEmailChange() {
-        return pendingEmailChange;
-    }
-
-    public void setPendingEmailChange(String pendingEmailChange) {
-        this.pendingEmailChange = pendingEmailChange;
-    }
-
-    public Instant getChangeEmailVerificationCodeExpiresAt() {
-        return changeEmailVerificationCodeExpiresAt;
-    }
-
-    public void setChangeEmailVerificationCodeExpiresAt(Instant changeEmailVerificationCodeExpiresAt) {
-        this.changeEmailVerificationCodeExpiresAt = changeEmailVerificationCodeExpiresAt;
     }
 }

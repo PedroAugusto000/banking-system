@@ -59,6 +59,8 @@ public class User {
         this.status = Status.PENDING_VERIFICATION;
     }
 
+    // Getters
+
     public UUID getId() {
         return id;
     }
@@ -71,10 +73,6 @@ public class User {
         return name;
     }
 
-    public void setName(String name) {
-        this.name = name;
-    }
-
     public String getEmail() {
         return email;
     }
@@ -83,26 +81,38 @@ public class User {
         return status;
     }
 
-    public void setStatus(Status status) {
-        this.status = status;
-    }
-
     public Instant getCreatedAt() {
         return createdAt;
-    }
-
-    public Instant getUpdatedAt() {
-        return updatedAt;
     }
 
     public Integer getTokenVersion() {
         return tokenVersion;
     }
 
+    public String getPasswordHash() {
+        return passwordHash;
+    }
+
+    // Setters
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+   // Domain Methods
+
+    // Activate user account
     public void activate() {
         this.status = Status.ACTIVE;
     }
 
+    // Deactivate user account
+    public void deactivate() {
+        this.status = Status.INACTIVE;
+        invalidateSessions();
+    }
+
+    // Invalidate User Session
     public void invalidateSessions() {
         if (this.tokenVersion == null) {
             this.tokenVersion = 1;
@@ -111,10 +121,7 @@ public class User {
         }
     }
 
-    public String getPasswordHash() {
-        return passwordHash;
-    }
-
+    // Set the new email and invalidate session
     public void changeEmail(String newEmail) {
         if (newEmail == null || newEmail.isBlank()) {
             throw new IllegalArgumentException("Email must not be blank.");
@@ -124,16 +131,12 @@ public class User {
         invalidateSessions();
     }
 
+    // Change password and invalidate session
     public void changePasswordHash(String newPasswordHash) {
         if (newPasswordHash == null || newPasswordHash.isBlank()) {
             throw new IllegalArgumentException("Password hash must not be blank.");
         }
         this.passwordHash = newPasswordHash;
-        invalidateSessions();
-    }
-
-    public void deactivate() {
-        this.status = Status.INACTIVE;
         invalidateSessions();
     }
 }
