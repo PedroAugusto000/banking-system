@@ -151,7 +151,7 @@ public class AccountService {
     @Transactional
     public ClosureAccountResponseDTO closeAccountConfirm(CodeRequestDTO requestDTO, UUID accountId, UUID userId) {
 
-        Account account = accountRepository.findById(accountId).orElseThrow(
+        Account account = accountRepository.findByIdForUpdate(accountId).orElseThrow(
                 () -> accountNotFound());
 
         if(!userId.equals(account.getUser().getId())) {

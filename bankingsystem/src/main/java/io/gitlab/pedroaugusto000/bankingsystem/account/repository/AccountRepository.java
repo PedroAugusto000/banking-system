@@ -40,4 +40,8 @@ public interface AccountRepository extends JpaRepository<Account, UUID> {
                                        @Param("userId") UUID userId);
 
     boolean existsByAccountNumber(String accountNumber);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from Account a where a.id = :id")
+    Optional<Account> findByIdForUpdate(@Param("id") UUID id);
 }
