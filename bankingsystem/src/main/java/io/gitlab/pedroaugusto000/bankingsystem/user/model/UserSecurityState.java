@@ -139,6 +139,16 @@ public class UserSecurityState {
         return lockedUntil != null && !lockedUntil.isAfter(Instant.now());
     }
 
+    // === Create User ===
+    private static final Duration VERIFICATION_CODE_EXPIRES_IN = Duration.ofMinutes(15);
+    private static final Duration VERIFICATION_CODE_RESEND_COOLDOWN = Duration.ofSeconds(60);
+
+    public void startActivationVerification(String codeHash, Instant now) {
+        this.verificationCodeHash = codeHash;
+        this.verificationCodeExpiresAt = now.plus(VERIFICATION_CODE_EXPIRES_IN);
+        this.verificationResendAvailableAt = now.plus(VERIFICATION_CODE_RESEND_COOLDOWN);
+    }
+
     // === Change Email ===
     // Constants for email change request
     private static final int CHANGE_EMAIL_MAX_ATTEMPTS = 5;
@@ -189,7 +199,6 @@ public class UserSecurityState {
         }
     }
 
-    // Troca concluída: limpa tudo do fluxo
     public void clearPendingEmailChange() {
         this.pendingEmailChange = null;
         this.changeEmailVerificationCodeHash = null;
