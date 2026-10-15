@@ -144,7 +144,7 @@ public class AccountService {
 
         notificationService.sendAccountCodeClosure(recipientEmail, code);
 
-        return new MessageResponseDTO("A confirmation email has been sent. The link expires in 30 minutes.");
+        return new MessageResponseDTO("A confirmation email has been sent. The code expires in 5 minutes.");
     }
 
     // Close Account - Confirm
