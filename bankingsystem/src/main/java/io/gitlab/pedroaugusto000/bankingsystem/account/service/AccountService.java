@@ -4,10 +4,7 @@ import io.gitlab.pedroaugusto000.bankingsystem.account.dto.AccountRequestDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.account.dto.AccountResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.account.dto.BalanceResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.account.dto.ClosureAccountResponseDTO;
-import io.gitlab.pedroaugusto000.bankingsystem.account.exception.AccountHasBalanceException;
-import io.gitlab.pedroaugusto000.bankingsystem.account.exception.AccountTypeAlreadyExistException;
-import io.gitlab.pedroaugusto000.bankingsystem.account.exception.ExpiredClosureCodeException;
-import io.gitlab.pedroaugusto000.bankingsystem.account.exception.InvalidClosureCodeException;
+import io.gitlab.pedroaugusto000.bankingsystem.account.exception.*;
 import io.gitlab.pedroaugusto000.bankingsystem.account.model.Account;
 import io.gitlab.pedroaugusto000.bankingsystem.account.model.AccountToken;
 import io.gitlab.pedroaugusto000.bankingsystem.account.model.enums.AccountStatus;
@@ -161,7 +158,12 @@ public class AccountService {
             throw accountNotFound();
         }
 
-        AccountToken accountToken = accountTokenRepository.findById(accountId).orElse(null);
+        AccountToken accountToken = accountTokenRepository.findById(accountId).orElseThrow(() ->
+                new ResourceNotFoundException("Account token not found.", "Account token not found."));
+
+        if(accountToken.getCodeHashClosureRequest() == null || accountToken.getCodeClosureRequestExpiresAt() == null) {
+            throw new NoPendingClosureException();
+        }
 
         String codeHash = generateTokenHash(requestDTO.code());
 
