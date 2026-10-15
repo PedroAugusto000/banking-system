@@ -162,6 +162,10 @@ public class AccountService {
             throw new IllegalStateException("Account already closed.");
         }
 
+        if(account.getBalance().compareTo(BigDecimal.ZERO) != 0) {
+            throw new AccountHasBalanceException();
+        }
+
         AccountToken accountToken = accountTokenRepository.findById(accountId).orElseThrow(() ->
                 new ResourceNotFoundException("Account token not found.", "Account token not found."));
 
