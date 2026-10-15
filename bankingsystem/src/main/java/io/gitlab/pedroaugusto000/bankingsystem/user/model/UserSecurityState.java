@@ -1,6 +1,7 @@
 package io.gitlab.pedroaugusto000.bankingsystem.user.model;
 
 import io.gitlab.pedroaugusto000.bankingsystem.user.exception.ChangeEmailBlockedException;
+import io.gitlab.pedroaugusto000.bankingsystem.user.exception.ChangeEmailConfirmBlockedException;
 import jakarta.persistence.*;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
@@ -58,6 +59,12 @@ public class UserSecurityState {
 
     @Column(name = "change_email_blocked_until")
     private Instant changeEmailBlockedUntil;
+
+    @Column(name = "change_email_confirm_attempts", nullable = false)
+    private int changeEmailConfirmAttempts = 0;
+
+    @Column(name = "change_email_confirm_blocked_until")
+    private Instant changeEmailConfirmBlockedUntil;
 
     // Constructors
     protected UserSecurityState() {}
@@ -145,9 +152,14 @@ public class UserSecurityState {
     }
 
     // === Change Email ===
+    // Constants for email change request
     private static final int CHANGE_EMAIL_MAX_ATTEMPTS = 5;
     private static final Duration CHANGE_EMAIL_SUCCESS_COOLDOWN = Duration.ofMinutes(3);
     private static final Duration CHANGE_EMAIL_LOCKOUT = Duration.ofMinutes(5);
+
+    // Constants for email change confirm
+    private static final int CHANGE_EMAIL_CONFIRM_MAX_ATTEMPTS = 5;
+    private static final Duration CHANGE_EMAIL_CONFIRM_LOCKOUT = Duration.ofMinutes(5);
 
     public void assertChangeEmailNotBlocked(Instant now) {
         if (changeEmailBlockedUntil != null && now.isBefore(changeEmailBlockedUntil)) {
@@ -172,5 +184,29 @@ public class UserSecurityState {
         this.pendingEmailChange = newEmail;
         this.changeEmailVerificationCodeHash = codeHash;
         this.changeEmailVerificationCodeExpiresAt = expiresAt;
+        this.changeEmailConfirmAttempts = 0;
+    }
+
+    public void assertChangeEmailConfirmNotBlocked(Instant now) {
+        if (changeEmailConfirmBlockedUntil != null && now.isBefore(changeEmailConfirmBlockedUntil)) {
+            throw new ChangeEmailConfirmBlockedException(changeEmailConfirmBlockedUntil);
+        }
+    }
+
+    public void registerChangeEmailConfirmFailure(Instant now) {
+        this.changeEmailConfirmAttempts++;
+        if (this.changeEmailConfirmAttempts >= CHANGE_EMAIL_CONFIRM_MAX_ATTEMPTS) {
+            this.changeEmailConfirmBlockedUntil = now.plus(CHANGE_EMAIL_CONFIRM_LOCKOUT);
+            this.changeEmailConfirmAttempts = 0;
+        }
+    }
+
+    // Troca concluída: limpa tudo do fluxo
+    public void clearPendingEmailChange() {
+        this.pendingEmailChange = null;
+        this.changeEmailVerificationCodeHash = null;
+        this.changeEmailVerificationCodeExpiresAt = null;
+        this.changeEmailConfirmAttempts = 0;
+        this.changeEmailConfirmBlockedUntil = null;
     }
 }
