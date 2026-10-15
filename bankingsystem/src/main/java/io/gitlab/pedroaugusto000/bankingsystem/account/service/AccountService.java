@@ -120,7 +120,7 @@ public class AccountService {
             throw accountNotFound();
         }
 
-        if (account.getStatus() != AccountStatus.ACTIVE) {
+        if (account.getStatus() == AccountStatus.CLOSED) {
             throw new IllegalStateException("Account already closed.");
         }
 
@@ -158,7 +158,7 @@ public class AccountService {
             throw accountNotFound();
         }
 
-        if (account.getStatus() != AccountStatus.ACTIVE) {
+        if (account.getStatus() == AccountStatus.CLOSED) {
             throw new IllegalStateException("Account already closed.");
         }
 
