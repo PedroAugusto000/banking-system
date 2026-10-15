@@ -176,13 +176,15 @@ public class UserService {
     }
 
     // Confirm email change
-    @Transactional
+    @Transactional(noRollbackFor = InvalidCodeEmailChangeException.class)
     public MessageResponseDTO confirmChangeEmail(VerificationCodeEmailChangeDTO requestDTO, UUID userId) {
+        Instant now = Instant.now();
+
         User user = findUserOrElseThrow(userId);
+        UserSecurityState userSecurityState = securityStateRepository.findById(userId)
+                .orElseThrow(this::securityStateNotFound);
 
-        UserSecurityState userSecurityState = securityStateRepository.findById(userId).orElseThrow(this::securityStateNotFound);
-
-        String confirmCode = generateTokenHash(requestDTO.code());
+        userSecurityState.assertChangeEmailConfirmNotBlocked(now);
 
         Instant expiresAt = userSecurityState.getChangeEmailVerificationCodeExpiresAt();
 
@@ -190,31 +192,31 @@ public class UserService {
             throw new NoPendingEmailChangeException();
         }
 
-        if(Instant.now().isAfter(expiresAt)) {
+        if(now.isAfter(expiresAt)) {
             throw new ExpiredCodeException();
         }
 
-        // Update: Compare hash with MessageDigest
+        String confirmCode = generateTokenHash(requestDTO.code());
         String storedHash = userSecurityState.getChangeEmailVerificationCodeHash();
 
         if(storedHash == null || !MessageDigest.isEqual(
                 confirmCode.getBytes(StandardCharsets.UTF_8),
                 storedHash.getBytes(StandardCharsets.UTF_8)
         )) {
+            userSecurityState.registerChangeEmailConfirmFailure(now);
             throw new InvalidCodeEmailChangeException();
         }
 
-        if(userRepository.existsByEmail(userSecurityState.getPendingEmailChange())) {
+        String pendingEmail = userSecurityState.getPendingEmailChange();
+
+        if(userRepository.existsByEmail(pendingEmail)) {
             throw new EmailAlreadyInUseException();
         }
 
         String oldEmail = user.getEmail();
 
-        user.changeEmail(userSecurityState.getPendingEmailChange());
-
-        userSecurityState.setPendingEmailChange(null);
-        userSecurityState.setChangeEmailVerificationCodeHash(null);
-        userSecurityState.setChangeEmailVerificationCodeExpiresAt(null);
+        user.changeEmail(pendingEmail);
+        userSecurityState.clearPendingEmailChange();
 
         notificationService.sendEmailChangeAlert(oldEmail);
 
