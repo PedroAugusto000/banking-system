@@ -128,7 +128,7 @@ public class AccountService {
             throw new AccountHasBalanceException();
         }
 
-        AccountToken accountToken = new AccountToken(account);
+        AccountToken accountToken = accountTokenRepository.findById(accountId).orElseGet(() -> new AccountToken(account));
 
         // Generate token code
         String code = String.format("%06d", new SecureRandom().nextInt(1_000_000));
