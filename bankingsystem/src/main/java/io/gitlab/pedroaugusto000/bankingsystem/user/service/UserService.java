@@ -37,12 +37,11 @@ public class UserService {
     private final SecurityStateRepository securityStateRepository;
     private final AccountRepository accountRepository;
 
-    private static final MessageResponseDTO GENERIC_RESPONSE = new MessageResponseDTO("If the register is possible you'll receive a email with instructions.");
-
-    private static final long VERIFICATION_CODE_EXPIRES_IN_MINUTES = 15;
-    private static final long VERIFICATION_CODE_RETRY_IN_SECONDS = 60;
+    private static final MessageResponseDTO GENERIC_RESPONSE = new MessageResponseDTO("If the register is possible you'll receive an email with instructions.");
 
     private static final long CHANGE_EMAIL_VERIFICATION_CODE_EXPIRES_IN_MINUTES = 15;
+
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, NotificationService notificationService, SecurityStateRepository securityStateRepository, AccountRepository accountRepository) {
         this.userRepository = userRepository;
@@ -78,16 +77,13 @@ public class UserService {
 
         userRepository.save(user);
 
-        String code = String.format("%06d", new SecureRandom().nextInt(1_000_000));
+        String code = String.format("%06d", RANDOM.nextInt(1_000_000));
         String hashCode = generateTokenHash(code);
 
-        Instant verificationCodeExpiresAt = Instant.now().plus(VERIFICATION_CODE_EXPIRES_IN_MINUTES, ChronoUnit.MINUTES);
-        Instant verificationCodeRetry = Instant.now().plus(VERIFICATION_CODE_RETRY_IN_SECONDS, ChronoUnit.SECONDS);
-
         UserSecurityState userSecurityState = new UserSecurityState(user);
-        userSecurityState.setVerificationCodeHash(hashCode);
-        userSecurityState.setVerificationCodeExpiresAt(verificationCodeExpiresAt);
-        userSecurityState.setVerificationResendAvailableAt(verificationCodeRetry);
+
+        userSecurityState.startActivationVerification(hashCode, Instant.now());
+
         securityStateRepository.save(userSecurityState);
 
         notificationService.sendActivationEmail(userRequestDTO.email(), code);
@@ -98,16 +94,14 @@ public class UserService {
     // Get current user profile
     @Transactional(readOnly = true)
     public UserResponseDTO getCurrentUserProfile(UUID userId) {
-        User user = userRepository.findById(userId).orElseThrow(
-                () -> new ResourceNotFoundException("User Not Found.", "User not found."));
+        User user = findUserOrElseThrow(userId);
         return UserResponseDTO.from(user);
     }
 
     // Update User Profile
     @Transactional
     public UserResponseDTO updateUserProfile(UserUpdateDTO requestDTO, UUID userId) {
-        User user = userRepository.findById(userId).orElseThrow(
-                () -> new ResourceNotFoundException("User Not Found.", "User not found."));
+        User user = findUserOrElseThrow(userId);
 
         user.setName(requestDTO.name());
         User userUpdate = userRepository.save(user);
@@ -117,8 +111,7 @@ public class UserService {
     // Change password
     @Transactional
     public void changePassword(UserChangePasswordDTO requestDTO, UUID userId) {
-        User user = userRepository.findById(userId).orElseThrow(
-                () -> new ResourceNotFoundException("User Not Found.", "User not found."));
+        User user = findUserOrElseThrow(userId);
 
         // (rawpassword, encodedPassword)
         boolean samePassword = passwordEncoder.matches(requestDTO.newPassword(), user.getPasswordHash());
@@ -137,82 +130,97 @@ public class UserService {
     }
 
     // Change Email Request
-    @Transactional
+    @Transactional(noRollbackFor = InvalidCurrentPasswordException.class)
     public MessageResponseDTO changeEmail(UserChangeEmailDTO requestDTO, UUID userId) {
-        User user = userRepository.findById(userId).orElseThrow(
-                () -> new ResourceNotFoundException("User Not Found.", "User not found."));
+        Instant now = Instant.now();
+        String newEmail = requestDTO.newEmail();
 
-        boolean sameEmail = requestDTO.newEmail().equals(user.getEmail());
+        User user = findUserOrElseThrow(userId);
+        UserSecurityState userSecurityState = securityStateRepository.findById(user.getId())
+                .orElseThrow(this::securityStateNotFound);
 
-        if(sameEmail) {
+        userSecurityState.assertChangeEmailNotBlocked(now);
+
+        if(!passwordEncoder.matches(requestDTO.currentPassword(), user.getPasswordHash())) {
+            userSecurityState.registerChangeEmailRequestFailure(now);
+            throw new InvalidCurrentPasswordException();
+        }
+
+        if(newEmail.equals(user.getEmail())) {
             throw new SameEmailException();
         }
 
-        if(userRepository.existsByEmail(requestDTO.newEmail())) {
-            throw new EmailInUseException();
+        if(userRepository.existsByEmail(newEmail)) {
+            throw new EmailAlreadyInUseException();
         }
 
-        UserSecurityState userSecurityState = securityStateRepository.findById(user.getId()).orElse(null);
-
-        String code = String.format("%06d", new SecureRandom().nextInt(1_000_000));
+        String code = String.format("%06d", RANDOM.nextInt(1_000_000));
         String hashConfirmCode = generateTokenHash(code);
 
-        userSecurityState.setPendingEmailChange(requestDTO.newEmail());
-        userSecurityState.setChangeEmailVerificationCodeHash(hashConfirmCode);
-        userSecurityState.setChangeEmailVerificationCodeExpiresAt(Instant.now().plus(CHANGE_EMAIL_VERIFICATION_CODE_EXPIRES_IN_MINUTES, ChronoUnit.MINUTES));
+        userSecurityState.startEmailChange(
+                newEmail,
+                hashConfirmCode,
+                now.plus(CHANGE_EMAIL_VERIFICATION_CODE_EXPIRES_IN_MINUTES, ChronoUnit.MINUTES)
+        );
+        userSecurityState.registerChangeEmailRequestSuccess(now);
 
-        notificationService.sendCodeEmailChange(user.getEmail(), code);
-
+        notificationService.sendCodeEmailChange(newEmail, code);
 
         return new MessageResponseDTO("A code is sent to your email to confirm email change. The current email is only replaced after the code is confirmed.");
     }
 
     // Confirm email change
-    @Transactional
+    @Transactional(noRollbackFor = InvalidCodeEmailChangeException.class)
     public MessageResponseDTO confirmChangeEmail(VerificationCodeEmailChangeDTO requestDTO, UUID userId) {
-        User user = userRepository.findById(userId).orElseThrow(
-                () -> new ResourceNotFoundException("User Not Found.", "User not found."));
+        Instant now = Instant.now();
 
-        UserSecurityState userSecurityState = securityStateRepository.findById(userId).orElse(null);
+        User user = findUserOrElseThrow(userId);
+        UserSecurityState userSecurityState = securityStateRepository.findById(userId)
+                .orElseThrow(this::securityStateNotFound);
 
-        String confirmCode = generateTokenHash(requestDTO.code());
+        userSecurityState.assertChangeEmailConfirmNotBlocked(now);
 
-        // Exceptions - Business Rules Violations
         Instant expiresAt = userSecurityState.getChangeEmailVerificationCodeExpiresAt();
 
         if(expiresAt == null) {
             throw new NoPendingEmailChangeException();
         }
 
-        if(Instant.now().isAfter(expiresAt)) {
+        if(now.isAfter(expiresAt)) {
             throw new ExpiredCodeException();
         }
 
-        if(!confirmCode.equals(userSecurityState.getChangeEmailVerificationCodeHash())) {
+        String confirmCode = generateTokenHash(requestDTO.code());
+        String storedHash = userSecurityState.getChangeEmailVerificationCodeHash();
+
+        if(storedHash == null || !MessageDigest.isEqual(
+                confirmCode.getBytes(StandardCharsets.UTF_8),
+                storedHash.getBytes(StandardCharsets.UTF_8)
+        )) {
+            userSecurityState.registerChangeEmailConfirmFailure(now);
             throw new InvalidCodeEmailChangeException();
         }
 
-        if(userRepository.existsByEmail(userSecurityState.getPendingEmailChange())) {
+        String pendingEmail = userSecurityState.getPendingEmailChange();
+
+        if(userRepository.existsByEmail(pendingEmail)) {
             throw new EmailAlreadyInUseException();
         }
 
-        // If everything it's ok
-        // Set the new email
-        user.changeEmail(userSecurityState.getPendingEmailChange());
+        String oldEmail = user.getEmail();
 
-        // Clear the columns
-        userSecurityState.setPendingEmailChange(null);
-        userSecurityState.setChangeEmailVerificationCodeHash(null);
-        userSecurityState.setChangeEmailVerificationCodeExpiresAt(null);
+        user.changeEmail(pendingEmail);
+        userSecurityState.clearPendingEmailChange();
 
-        return new MessageResponseDTO("Email change successfully.");
+        notificationService.sendEmailChangeAlert(oldEmail);
+
+        return new MessageResponseDTO("Email changed successfully.");
     }
 
     // Deactivate User
     @Transactional
     public void deactivateUser(UUID userId) {
-        User user = userRepository.findById(userId).orElseThrow(
-                () -> new ResourceNotFoundException("User Not Found.", "User not found."));
+        User user = findUserOrElseThrow(userId);
 
         List<Account> activeAccounts =
                 accountRepository.findByUserIdAndStatus(userId, AccountStatus.ACTIVE);
@@ -236,5 +244,17 @@ public class UserService {
         }catch (NoSuchAlgorithmException ex) {
             throw new IllegalStateException("SHA-256 Algorithm failed", ex);
         }
+    }
+
+    private ResourceNotFoundException securityStateNotFound() {
+        return new ResourceNotFoundException("User Security State Not Found.", "User Security State Not Found.");
+    }
+
+    private ResourceNotFoundException userNotFound() {
+        return new ResourceNotFoundException("User Not Found.", "User Not Found.");
+    }
+
+    private User findUserOrElseThrow(UUID userId) {
+        return userRepository.findById(userId).orElseThrow(this::userNotFound);
     }
 }

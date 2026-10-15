@@ -117,4 +117,26 @@ public class NotificationServiceImpl implements NotificationService {
                 body
         );
     }
+
+    @Override
+    public void sendEmailChangeAlert(String recipient) {
+        String body = """
+            Hello,
+            
+            We are writing to inform you that the email address associated with your account has been successfully changed.
+            
+            If you authorized this change, no further action is required on your part.
+            
+            If you did not request or authorize this modification, please contact our support team immediately, as your account may be compromised.
+            
+            Regards,
+            Support Team
+            """;
+
+        emailService.sendEmail(
+                recipient,
+                "Security Alert: Email Address Changed",
+                body
+        );
+    }
 }
