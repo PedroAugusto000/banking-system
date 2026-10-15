@@ -45,8 +45,6 @@ public class AccountService {
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    private static final long CODE_CLOSURE_EXPIRES_AT_MINUTES = 5;
-
     public AccountService(AccountRepository accountRepository, UserRepository userRepository, NotificationService notificationService, AccountTokenRepository accountTokenRepository) {
         this.accountRepository = accountRepository;
         this.userRepository = userRepository;
@@ -139,10 +137,9 @@ public class AccountService {
         String code = String.format("%06d", new SecureRandom().nextInt(1_000_000));
         String codeHash = generateTokenHash(code);
 
-        Instant codeClosureExpiresAt = Instant.now().plus(CODE_CLOSURE_EXPIRES_AT_MINUTES, ChronoUnit.MINUTES);
-
-        accountToken.setCodeHashClosureRequest(codeHash);
-        accountToken.setCodeClosureRequestExpiresAt(codeClosureExpiresAt);
+        // Set codeHash and expiresAt
+        Instant now = Instant.now();
+        accountToken.startClosureRequest(codeHash, now);
 
         String recipientEmail = account.getUser().getEmail();
 
