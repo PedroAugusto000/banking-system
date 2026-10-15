@@ -151,7 +151,7 @@ public class UserService {
         }
 
         if(userRepository.existsByEmail(newEmail)) {
-            throw new EmailInUseException();
+            throw new EmailAlreadyInUseException();
         }
 
         String code = String.format("%06d", RANDOM.nextInt(1_000_000));
