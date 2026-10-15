@@ -39,4 +39,5 @@ public interface AccountRepository extends JpaRepository<Account, UUID> {
     Optional<UUID> findIdByIdAndUserId(@Param("accountId") UUID accountId,
                                        @Param("userId") UUID userId);
 
+    boolean existsByAccountNumber(String accountNumber);
 }

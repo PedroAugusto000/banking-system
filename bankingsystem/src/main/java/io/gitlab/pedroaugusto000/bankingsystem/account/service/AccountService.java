@@ -194,7 +194,12 @@ public class AccountService {
 
     // Private methods - utils
     private String generateAccountNumber() {
-        return String.format("%09d", RANDOM.nextInt(1_000_000_000));
+        String accountNumber;
+
+        do {
+            accountNumber = String.format("%09d", RANDOM.nextInt(1_000_000_000));
+        } while(accountRepository.existsByAccountNumber(accountNumber));
+        return accountNumber;
     }
 
     private String generateTokenHash(String code) {
