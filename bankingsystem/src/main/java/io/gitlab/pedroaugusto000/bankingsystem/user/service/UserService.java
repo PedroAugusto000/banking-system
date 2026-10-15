@@ -39,9 +39,6 @@ public class UserService {
 
     private static final MessageResponseDTO GENERIC_RESPONSE = new MessageResponseDTO("If the register is possible you'll receive an email with instructions.");
 
-    private static final long VERIFICATION_CODE_EXPIRES_IN_MINUTES = 15;
-    private static final long VERIFICATION_CODE_RETRY_IN_SECONDS = 60;
-
     private static final long CHANGE_EMAIL_VERIFICATION_CODE_EXPIRES_IN_MINUTES = 15;
 
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -83,13 +80,10 @@ public class UserService {
         String code = String.format("%06d", RANDOM.nextInt(1_000_000));
         String hashCode = generateTokenHash(code);
 
-        Instant verificationCodeExpiresAt = Instant.now().plus(VERIFICATION_CODE_EXPIRES_IN_MINUTES, ChronoUnit.MINUTES);
-        Instant verificationCodeRetry = Instant.now().plus(VERIFICATION_CODE_RETRY_IN_SECONDS, ChronoUnit.SECONDS);
-
         UserSecurityState userSecurityState = new UserSecurityState(user);
-        userSecurityState.setVerificationCodeHash(hashCode);
-        userSecurityState.setVerificationCodeExpiresAt(verificationCodeExpiresAt);
-        userSecurityState.setVerificationResendAvailableAt(verificationCodeRetry);
+
+        userSecurityState.startActivationVerification(hashCode, Instant.now());
+
         securityStateRepository.save(userSecurityState);
 
         notificationService.sendActivationEmail(userRequestDTO.email(), code);
