@@ -48,15 +48,6 @@ public class AccountToken {
         return codeClosureRequestExpiresAt;
     }
 
-    // Setters
-    public void setCodeHashClosureRequest(String codeHashClosureRequest) {
-        this.codeHashClosureRequest = codeHashClosureRequest;
-    }
-
-    public void setCodeClosureRequestExpiresAt(Instant codeClosureRequestExpiresAt) {
-        this.codeClosureRequestExpiresAt = codeClosureRequestExpiresAt;
-    }
-
     // Domain Methods
     // === Closure Request ===
     private static final Duration CODE_CLOSURE_EXPIRES_AT_MINUTES = Duration.ofMinutes(5);
@@ -64,5 +55,10 @@ public class AccountToken {
     public void startClosureRequest(String codeHash, Instant now) {
         this.codeHashClosureRequest = codeHash;
         this.codeClosureRequestExpiresAt = now.plus(CODE_CLOSURE_EXPIRES_AT_MINUTES);
+    }
+
+    public void resetClosureRequest() {
+        this.codeHashClosureRequest = null;
+        this.codeClosureRequestExpiresAt = null;
     }
 }

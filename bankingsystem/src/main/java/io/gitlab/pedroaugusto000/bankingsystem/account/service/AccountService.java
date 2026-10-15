@@ -178,8 +178,7 @@ public class AccountService {
 
         account.closeAccount();
 
-        accountToken.setCodeHashClosureRequest(null);
-        accountToken.setCodeClosureRequestExpiresAt(null);
+        accountToken.resetClosureRequest();
 
         accountTokenRepository.save(accountToken);
 
