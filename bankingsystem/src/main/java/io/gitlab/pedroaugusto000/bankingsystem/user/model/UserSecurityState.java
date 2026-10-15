@@ -117,18 +117,6 @@ public class UserSecurityState {
         this.verificationResendAvailableAt = verificationResendAvailableAt;
     }
 
-    public void setChangeEmailVerificationCodeHash(String changeEmailVerificationCodeHash) {
-        this.changeEmailVerificationCodeHash = changeEmailVerificationCodeHash;
-    }
-
-    public void setPendingEmailChange(String pendingEmailChange) {
-        this.pendingEmailChange = pendingEmailChange;
-    }
-
-    public void setChangeEmailVerificationCodeExpiresAt(Instant changeEmailVerificationCodeExpiresAt) {
-        this.changeEmailVerificationCodeExpiresAt = changeEmailVerificationCodeExpiresAt;
-    }
-
     // Domain methods
     public void incrementFailedAttempts() {
         this.failedLoginAttempts++;
