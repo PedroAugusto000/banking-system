@@ -120,7 +120,7 @@ public class AccountService {
             throw accountNotFound();
         }
 
-        if (account.getStatus() == AccountStatus.CLOSED) {
+        if (account.getStatus() != AccountStatus.ACTIVE) {
             throw new IllegalStateException("Account already closed.");
         }
 
@@ -156,6 +156,10 @@ public class AccountService {
 
         if(!userId.equals(account.getUser().getId())) {
             throw accountNotFound();
+        }
+
+        if (account.getStatus() != AccountStatus.ACTIVE) {
+            throw new IllegalStateException("Account already closed.");
         }
 
         AccountToken accountToken = accountTokenRepository.findById(accountId).orElseThrow(() ->
