@@ -100,10 +100,10 @@ public class TransactionService {
                 requestDTO.description()
         );
 
-        transactionRepository.save(transaction);
-
         account.withdraw(requestDTO.amount());
 
+        transactionRepository.save(transaction);
+        
         return TransactionResponseDTO.from(transaction);
     }
 
