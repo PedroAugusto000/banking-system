@@ -110,8 +110,8 @@ public class AccountService {
     // Close Account (Request)
     @Transactional
     public MessageResponseDTO closeAccountRequest(UUID accountId, UUID userId) {
-        Account account = accountRepository.findById(accountId).orElseThrow(
-                () -> accountNotFound());
+        Account account = accountRepository.findByIdForUpdate(accountId)
+                .orElseThrow(() -> accountNotFound());
 
         // Verify user account - It's not the user? not found
         if(!userId.equals(account.getUser().getId())) {
