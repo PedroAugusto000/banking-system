@@ -34,10 +34,9 @@ public class TransactionController {
 
     @PostMapping("/deposit")
     public ResponseEntity<TransactionResponseDTO> depositFund(
-            @RequestBody @Valid DepositRequestDTO requestDTO,
-            @AuthenticationPrincipal CustomUserDetails userDetails
+            @RequestBody @Valid DepositRequestDTO requestDTO
     ) {
-        TransactionResponseDTO deposit = transactionService.depositFund(requestDTO, userDetails.getId());
+        TransactionResponseDTO deposit = transactionService.depositFund(requestDTO);
         return ResponseEntity.status(HttpStatus.CREATED).body(deposit);
     }
 

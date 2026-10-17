@@ -45,7 +45,7 @@ public class TransactionService {
     }
 
     @Transactional
-    public TransactionResponseDTO depositFund(DepositRequestDTO requestDTO, UUID userId) {
+    public TransactionResponseDTO depositFund(DepositRequestDTO requestDTO) {
 
         Account destinationAccount = accountRepository.findById(requestDTO.toAccountId())
                 .orElseThrow(this::accountNotFound);
@@ -89,6 +89,7 @@ public class TransactionService {
         if(requestDTO.amount().compareTo(account.getBalance()) > 0) {
             throw new InsufficientBalanceException();
         }
+        
         Transaction transaction = new Transaction(
                 requestDTO.fromAccountId(),
                 null,
@@ -151,9 +152,9 @@ public class TransactionService {
     }
 
     @Transactional(readOnly = true)
-    public TransactionResponseDTO getTransactionDetails(UUID transactionId, UUID userID) {
+    public TransactionResponseDTO getTransactionDetails(UUID transactionId, UUID userId) {
         Transaction transaction = transactionRepository
-                .findByIdAndParticipantUserId(transactionId, userID)
+                .findByIdAndParticipantUserId(transactionId, userId)
                 .orElseThrow(this::transactionNotFound);
 
         return TransactionResponseDTO.from(transaction);
