@@ -89,7 +89,7 @@ public class TransactionService {
         if(requestDTO.amount().compareTo(account.getBalance()) > 0) {
             throw new InsufficientBalanceException();
         }
-        
+
         Transaction transaction = new Transaction(
                 requestDTO.fromAccountId(),
                 null,
@@ -128,6 +128,9 @@ public class TransactionService {
         Account source = accounts.get(sourceId);
         Account destination = accounts.get(destinationId);
 
+        if(source == null || destination == null) {
+            throw accountNotFound();
+        }
         if (source.getStatus() != AccountStatus.ACTIVE
                 || destination.getStatus() != AccountStatus.ACTIVE) {
             throw new AccountNotActiveException();
