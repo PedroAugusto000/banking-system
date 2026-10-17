@@ -108,7 +108,7 @@ public class TransactionService {
         UUID sourceId = accountRepository.findIdByIdAndUserId(accountId, userId)
                 .orElseThrow(this::accountNotFound);
         UUID destinationId = accountRepository.findIdByAccountNumber(requestDTO.toAccountNumber())
-                .orElseThrow(this::accountNotFound);
+                .orElseThrow(this::destinationUnavailable);
 
         if (sourceId.equals(destinationId)) {
             throw new SameAccountTransferException();
@@ -127,7 +127,7 @@ public class TransactionService {
         }
         if (source.getStatus() != AccountStatus.ACTIVE
                 || destination.getStatus() != AccountStatus.ACTIVE) {
-            throw new AccountNotActiveException();
+            throw destinationUnavailable();
         }
 
         source.debit(amount);
@@ -185,5 +185,11 @@ public class TransactionService {
 
     private ResourceNotFoundException transactionNotFound() {
         return new ResourceNotFoundException("Transaction not found.", "Transaction not found.");
+    }
+
+    private ResourceNotFoundException destinationUnavailable() {
+        return new ResourceNotFoundException(
+                "Destination account unavailable.",
+                "Destination account unavailable.");
     }
 }
