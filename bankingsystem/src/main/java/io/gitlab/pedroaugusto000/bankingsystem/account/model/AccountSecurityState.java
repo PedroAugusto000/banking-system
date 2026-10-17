@@ -9,9 +9,9 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-@Table(name = "account_token")
+@Table(name = "account_security_state")
 @EntityListeners(AuditingEntityListener.class)
-public class AccountToken {
+public class AccountSecurityState {
 
     @Id
     @Column(name = "account_id")
@@ -33,9 +33,9 @@ public class AccountToken {
     private Instant createdAt;
 
     // Constructors
-    protected AccountToken() {}
+    protected AccountSecurityState() {}
 
-    public AccountToken(Account account) {
+    public AccountSecurityState(Account account) {
         this.account = account;
     }
 

@@ -6,18 +6,16 @@ import io.gitlab.pedroaugusto000.bankingsystem.account.dto.BalanceResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.account.dto.ClosureAccountResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.account.exception.*;
 import io.gitlab.pedroaugusto000.bankingsystem.account.model.Account;
-import io.gitlab.pedroaugusto000.bankingsystem.account.model.AccountToken;
+import io.gitlab.pedroaugusto000.bankingsystem.account.model.AccountSecurityState;
 import io.gitlab.pedroaugusto000.bankingsystem.account.model.enums.AccountStatus;
 import io.gitlab.pedroaugusto000.bankingsystem.account.repository.AccountRepository;
-import io.gitlab.pedroaugusto000.bankingsystem.account.repository.AccountTokenRepository;
+import io.gitlab.pedroaugusto000.bankingsystem.account.repository.AccountSecurityStateRepository;
 import io.gitlab.pedroaugusto000.bankingsystem.application.dto.CodeRequestDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.application.dto.MessageResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.application.exception.ResourceNotFoundException;
 import io.gitlab.pedroaugusto000.bankingsystem.application.notification.NotificationService;
-import io.gitlab.pedroaugusto000.bankingsystem.auth.security.CustomUserDetails;
 import io.gitlab.pedroaugusto000.bankingsystem.user.model.User;
 import io.gitlab.pedroaugusto000.bankingsystem.user.repository.UserRepository;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,7 +25,6 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
@@ -38,15 +35,15 @@ public class AccountService {
     private final AccountRepository accountRepository;
     private final UserRepository userRepository;
     private final NotificationService notificationService;
-    private final AccountTokenRepository accountTokenRepository;
+    private final AccountSecurityStateRepository accountSecurityStateRepository;
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    public AccountService(AccountRepository accountRepository, UserRepository userRepository, NotificationService notificationService, AccountTokenRepository accountTokenRepository) {
+    public AccountService(AccountRepository accountRepository, UserRepository userRepository, NotificationService notificationService, AccountSecurityStateRepository accountSecurityStateRepository) {
         this.accountRepository = accountRepository;
         this.userRepository = userRepository;
         this.notificationService = notificationService;
-        this.accountTokenRepository = accountTokenRepository;
+        this.accountSecurityStateRepository = accountSecurityStateRepository;
     }
 
     // Open banking account
@@ -67,9 +64,10 @@ public class AccountService {
                 requestDTO.accountType()
         );
 
-        Account saveAccount = accountRepository.save(account);
+        Account saved = accountRepository.save(account);
+        accountSecurityStateRepository.save(new AccountSecurityState(saved));
 
-        return AccountResponseDTO.from(saveAccount);
+        return AccountResponseDTO.from(saved);
     }
 
     // List user account
@@ -128,7 +126,8 @@ public class AccountService {
             throw new AccountHasBalanceException();
         }
 
-        AccountToken accountToken = accountTokenRepository.findById(accountId).orElseGet(() -> new AccountToken(account));
+        AccountSecurityState accountSecurityState = accountSecurityStateRepository.findById(accountId).orElseThrow(() ->
+                new ResourceNotFoundException("Account token not found.", "Account token not found."));
 
         // Generate token code
         String code = String.format("%06d", new SecureRandom().nextInt(1_000_000));
@@ -136,11 +135,11 @@ public class AccountService {
 
         // Set codeHash and expiresAt
         Instant now = Instant.now();
-        accountToken.startClosureRequest(codeHash, now);
+        accountSecurityState.startClosureRequest(codeHash, now);
 
         String recipientEmail = account.getUser().getEmail();
 
-        accountTokenRepository.save(accountToken);
+        accountSecurityStateRepository.save(accountSecurityState);
 
         notificationService.sendAccountCodeClosure(recipientEmail, code);
 
@@ -166,21 +165,21 @@ public class AccountService {
             throw new AccountHasBalanceException();
         }
 
-        AccountToken accountToken = accountTokenRepository.findById(accountId).orElseThrow(() ->
+        AccountSecurityState accountSecurityState = accountSecurityStateRepository.findById(accountId).orElseThrow(() ->
                 new ResourceNotFoundException("Account token not found.", "Account token not found."));
 
-        if(accountToken.getCodeHashClosureRequest() == null || accountToken.getCodeClosureRequestExpiresAt() == null) {
+        if(accountSecurityState.getCodeHashClosureRequest() == null || accountSecurityState.getCodeClosureRequestExpiresAt() == null) {
             throw new NoPendingClosureException();
         }
 
         String codeHash = generateTokenHash(requestDTO.code());
 
-        if(!accountToken.getCodeHashClosureRequest().equals(codeHash)) {
+        if(!accountSecurityState.getCodeHashClosureRequest().equals(codeHash)) {
             throw new InvalidClosureCodeException();
         }
 
         // Verify expireAt
-        Instant expireAt = accountToken.getCodeClosureRequestExpiresAt();
+        Instant expireAt = accountSecurityState.getCodeClosureRequestExpiresAt();
         boolean codeIsExpired = expireAt.isBefore(Instant.now()); // It's expired == true
         if(codeIsExpired) {
             throw new ExpiredClosureCodeException();
@@ -188,9 +187,9 @@ public class AccountService {
 
         account.closeAccount();
 
-        accountToken.resetClosureRequest();
+        accountSecurityState.resetClosureRequest();
 
-        accountTokenRepository.save(accountToken);
+        accountSecurityStateRepository.save(accountSecurityState);
 
         return new ClosureAccountResponseDTO(
                 accountId,
