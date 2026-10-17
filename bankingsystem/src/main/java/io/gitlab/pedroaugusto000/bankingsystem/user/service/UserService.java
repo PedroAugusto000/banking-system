@@ -6,6 +6,7 @@ import io.gitlab.pedroaugusto000.bankingsystem.account.repository.AccountReposit
 import io.gitlab.pedroaugusto000.bankingsystem.application.dto.MessageResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.application.exception.ResourceNotFoundException;
 import io.gitlab.pedroaugusto000.bankingsystem.application.notification.NotificationService;
+import io.gitlab.pedroaugusto000.bankingsystem.application.util.HashUtils;
 import io.gitlab.pedroaugusto000.bankingsystem.user.dto.*;
 import io.gitlab.pedroaugusto000.bankingsystem.user.exception.*;
 import io.gitlab.pedroaugusto000.bankingsystem.user.model.User;
@@ -78,7 +79,7 @@ public class UserService {
         userRepository.save(user);
 
         String code = String.format("%06d", RANDOM.nextInt(1_000_000));
-        String hashCode = generateTokenHash(code);
+        String hashCode = HashUtils.generateTokenHash(code);
 
         UserSecurityState userSecurityState = new UserSecurityState(user);
 
@@ -155,7 +156,7 @@ public class UserService {
         }
 
         String code = String.format("%06d", RANDOM.nextInt(1_000_000));
-        String hashConfirmCode = generateTokenHash(code);
+        String hashConfirmCode = HashUtils.generateTokenHash(code);
 
         userSecurityState.startEmailChange(
                 newEmail,
@@ -190,7 +191,8 @@ public class UserService {
             throw new ExpiredCodeException();
         }
 
-        String confirmCode = generateTokenHash(requestDTO.code());
+        String confirmCode = HashUtils.generateTokenHash(requestDTO.code());
+
         String storedHash = userSecurityState.getChangeEmailVerificationCodeHash();
 
         if(storedHash == null || !MessageDigest.isEqual(
@@ -236,16 +238,6 @@ public class UserService {
     }
 
     // Private methods - Utils
-    private String generateTokenHash(String code) {
-        try{
-            MessageDigest messageDigest = MessageDigest.getInstance("SHA-256");
-            byte[] hashBytes = messageDigest.digest(code.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(hashBytes);
-        }catch (NoSuchAlgorithmException ex) {
-            throw new IllegalStateException("SHA-256 Algorithm failed", ex);
-        }
-    }
-
     private ResourceNotFoundException securityStateNotFound() {
         return new ResourceNotFoundException("User Security State Not Found.", "User Security State Not Found.");
     }

@@ -55,7 +55,7 @@ public class Account {
     @Column(name = "updated_at")
     private Instant updatedAt;
 
-    // Create constructor
+    // Constructors
     public Account(User user, String accountNumber, AccountType accountType) {
         this.user = user;
         this.accountNumber = accountNumber;
@@ -66,6 +66,7 @@ public class Account {
 
     protected Account() {}
 
+    // Getters
     public UUID getId() {
         return id;
     }
@@ -98,6 +99,8 @@ public class Account {
         return updatedAt;
     }
 
+    // Domain methods
+
     public void closeAccount() {
         this.status = AccountStatus.CLOSED;
     }
@@ -111,7 +114,9 @@ public class Account {
     }
 
     public void debit(BigDecimal amount) {
-        if (balance.compareTo(amount) < 0) throw new InsufficientBalanceException();
+        if (balance.compareTo(amount) < 0) {
+            throw new InsufficientBalanceException();
+        }
         this.balance = balance.subtract(amount);
     }
 

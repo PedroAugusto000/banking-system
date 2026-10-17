@@ -4,23 +4,19 @@ import io.gitlab.pedroaugusto000.bankingsystem.account.dto.AccountRequestDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.account.dto.AccountResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.account.dto.BalanceResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.account.dto.ClosureAccountResponseDTO;
-import io.gitlab.pedroaugusto000.bankingsystem.account.exception.AccountHasBalanceException;
-import io.gitlab.pedroaugusto000.bankingsystem.account.exception.AccountTypeAlreadyExistException;
-import io.gitlab.pedroaugusto000.bankingsystem.account.exception.ExpiredClosureCodeException;
-import io.gitlab.pedroaugusto000.bankingsystem.account.exception.InvalidClosureCodeException;
+import io.gitlab.pedroaugusto000.bankingsystem.account.exception.*;
 import io.gitlab.pedroaugusto000.bankingsystem.account.model.Account;
-import io.gitlab.pedroaugusto000.bankingsystem.account.model.AccountToken;
+import io.gitlab.pedroaugusto000.bankingsystem.account.model.AccountSecurityState;
 import io.gitlab.pedroaugusto000.bankingsystem.account.model.enums.AccountStatus;
 import io.gitlab.pedroaugusto000.bankingsystem.account.repository.AccountRepository;
-import io.gitlab.pedroaugusto000.bankingsystem.account.repository.AccountTokenRepository;
+import io.gitlab.pedroaugusto000.bankingsystem.account.repository.AccountSecurityStateRepository;
 import io.gitlab.pedroaugusto000.bankingsystem.application.dto.CodeRequestDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.application.dto.MessageResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.application.exception.ResourceNotFoundException;
 import io.gitlab.pedroaugusto000.bankingsystem.application.notification.NotificationService;
-import io.gitlab.pedroaugusto000.bankingsystem.auth.security.CustomUserDetails;
+import io.gitlab.pedroaugusto000.bankingsystem.application.util.HashUtils;
 import io.gitlab.pedroaugusto000.bankingsystem.user.model.User;
 import io.gitlab.pedroaugusto000.bankingsystem.user.repository.UserRepository;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,7 +26,6 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
@@ -41,22 +36,20 @@ public class AccountService {
     private final AccountRepository accountRepository;
     private final UserRepository userRepository;
     private final NotificationService notificationService;
-    private final AccountTokenRepository accountTokenRepository;
+    private final AccountSecurityStateRepository accountSecurityStateRepository;
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    private static final long CODE_CLOSURE_EXPIRES_AT_MINUTES = 5;
-
-    public AccountService(AccountRepository accountRepository, UserRepository userRepository, NotificationService notificationService, AccountTokenRepository accountTokenRepository) {
+    public AccountService(AccountRepository accountRepository, UserRepository userRepository, NotificationService notificationService, AccountSecurityStateRepository accountSecurityStateRepository) {
         this.accountRepository = accountRepository;
         this.userRepository = userRepository;
         this.notificationService = notificationService;
-        this.accountTokenRepository = accountTokenRepository;
+        this.accountSecurityStateRepository = accountSecurityStateRepository;
     }
 
     // Open banking account
     @Transactional
-    public AccountResponseDTO createAcc(AccountRequestDTO requestDTO, UUID userId) {
+    public AccountResponseDTO createAccount(AccountRequestDTO requestDTO, UUID userId) {
         User user = userRepository.findById(userId).orElseThrow(
                 () -> new ResourceNotFoundException("User Not Found.", "User not found."));
 
@@ -72,9 +65,10 @@ public class AccountService {
                 requestDTO.accountType()
         );
 
-        Account saveAccount = accountRepository.save(account);
+        Account saved = accountRepository.save(account);
+        accountSecurityStateRepository.save(new AccountSecurityState(saved));
 
-        return AccountResponseDTO.from(saveAccount);
+        return AccountResponseDTO.from(saved);
     }
 
     // List user account
@@ -87,29 +81,21 @@ public class AccountService {
     // Get user account by ID
     @Transactional(readOnly = true)
     public AccountResponseDTO getAccountById(UUID accountId, UUID userId) {
-        Account findAccount = accountRepository.findById(accountId).orElseThrow(
-                () -> new ResourceNotFoundException("Account not found.", "Account not found."));
+        Account account = getOwnedAccount(accountId, userId);
 
-        if(!findAccount.getUser().getId().equals(userId)) {
-            throw new ResourceNotFoundException("Account not found.", "Account not found.");
-        }
-        return AccountResponseDTO.from(findAccount);
+        return AccountResponseDTO.from(account);
     }
 
     // Get Account Balance
     @Transactional(readOnly = true)
     public BalanceResponseDTO getAccountBalance(UUID accountId, UUID userId) {
-        Account findAccount = accountRepository.findById(accountId).orElseThrow(
-                () -> new ResourceNotFoundException("Account not found.", "Account not found."));
 
-        if(!findAccount.getUser().getId().equals(userId)) {
-            throw new ResourceNotFoundException("Account not found.", "Account not found.");
-        }
+        Account account = getOwnedAccount(accountId, userId);
 
         return new BalanceResponseDTO(
                 accountId,
-                findAccount.getAccountNumber(),
-                findAccount.getBalance(),
+                account.getAccountNumber(),
+                account.getBalance(),
                 "BRL"
         );
     }
@@ -117,74 +103,84 @@ public class AccountService {
     // Close Account (Request)
     @Transactional
     public MessageResponseDTO closeAccountRequest(UUID accountId, UUID userId) {
-        Account account = accountRepository.findById(accountId).orElseThrow(
-                () -> accountNotFound());
+        Instant now = Instant.now();
 
-        // Verify user account - It's not the user? not found
+        Account account = getOwnedAccountForUpdate(accountId, userId);
+
+        AccountSecurityState state = accountSecurityStateRepository.findById(accountId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Account token not found.", "Account token not found."));
+
+        state.assertClosureRequestNotBlock(now);
+
+        if (account.getStatus() == AccountStatus.CLOSED) {
+            throw new AccountAlreadyClosedException();
+        }
+        if (account.getBalance().compareTo(BigDecimal.ZERO) != 0) {
+            throw new AccountHasBalanceException();
+        }
+
+        String code = String.format("%06d", RANDOM.nextInt(1_000_000));
+        String codeHash = HashUtils.generateTokenHash(code);
+        state.startClosureRequest(codeHash, now);
+
+        state.closureRequestCooldown(now);
+
+        notificationService.sendAccountCodeClosure(account.getUser().getEmail(), code);
+        return new MessageResponseDTO("A confirmation email has been sent. The code expires in 5 minutes.");
+    }
+
+    // Close Account - Confirm
+    @Transactional(noRollbackFor = {
+            InvalidClosureCodeException.class,
+            ExpiredClosureCodeException.class
+    })
+    public ClosureAccountResponseDTO closeAccountConfirm(CodeRequestDTO requestDTO, UUID accountId, UUID userId) {
+        Instant now = Instant.now();
+
+        Account account = getOwnedAccountForUpdate(accountId, userId);
+
+        AccountSecurityState state = accountSecurityStateRepository.findById(accountId).orElseThrow(() ->
+                new ResourceNotFoundException("Account token not found.", "Account token not found."));
+
         if(!userId.equals(account.getUser().getId())) {
             throw accountNotFound();
         }
 
+        state.assertClosureConfirmNotBlock(now);
+
         if (account.getStatus() == AccountStatus.CLOSED) {
-            throw new IllegalStateException("Account already closed.");
+            throw new AccountAlreadyClosedException();
         }
 
         if(account.getBalance().compareTo(BigDecimal.ZERO) != 0) {
             throw new AccountHasBalanceException();
         }
 
-        AccountToken accountToken = new AccountToken(account);
-
-        // Generate token code
-        String code = String.format("%06d", new SecureRandom().nextInt(1_000_000));
-        String codeHash = generateTokenHash(code);
-
-        Instant codeClosureExpiresAt = Instant.now().plus(CODE_CLOSURE_EXPIRES_AT_MINUTES, ChronoUnit.MINUTES);
-
-        accountToken.setCodeHashClosureRequest(codeHash);
-        accountToken.setCodeClosureRequestExpiresAt(codeClosureExpiresAt);
-
-        String recipientEmail = account.getUser().getEmail();
-
-        accountTokenRepository.save(accountToken);
-
-        notificationService.sendAccountCodeClosure(recipientEmail, code);
-
-        return new MessageResponseDTO("A confirmation email has been sent. The link expires in 30 minutes.");
-    }
-
-    // Close Account - Confirm
-    @Transactional
-    public ClosureAccountResponseDTO closeAccountConfirm(CodeRequestDTO requestDTO, UUID accountId, UUID userId) {
-
-        Account account = accountRepository.findById(accountId).orElseThrow(
-                () -> accountNotFound());
-
-        if(!userId.equals(account.getUser().getId())) {
-            throw accountNotFound();
+        if(state.getCodeHashClosureRequest() == null || state.getCodeClosureRequestExpiresAt() == null) {
+            throw new NoPendingClosureException();
         }
 
-        AccountToken accountToken = accountTokenRepository.findById(accountId).orElse(null);
-
-        String codeHash = generateTokenHash(requestDTO.code());
-
-        if(!accountToken.getCodeHashClosureRequest().equals(codeHash)) {
-            throw new InvalidClosureCodeException();
-        }
-
-        // Verify expireAt
-        Instant expireAt = accountToken.getCodeClosureRequestExpiresAt();
-        boolean codeIsExpired = expireAt.isBefore(Instant.now()); // It's expired == true
-        if(codeIsExpired) {
+        if (state.getCodeClosureRequestExpiresAt().isBefore(now)) {
+            state.clearClosureCode();
             throw new ExpiredClosureCodeException();
         }
 
+        String codeHash = HashUtils.generateTokenHash(requestDTO.code());
+
+        boolean codeMatches = MessageDigest.isEqual(
+                state.getCodeHashClosureRequest().getBytes(StandardCharsets.UTF_8),
+                codeHash.getBytes(StandardCharsets.UTF_8)
+        );
+
+        if (!codeMatches) {
+            state.registerClosureConfirmFailure(now);
+            throw new InvalidClosureCodeException();
+        }
+
         account.closeAccount();
-
-        accountToken.setCodeHashClosureRequest(null);
-        accountToken.setCodeClosureRequestExpiresAt(null);
-
-        accountTokenRepository.save(accountToken);
+        state.resetClosureRequest();
+        accountSecurityStateRepository.save(state);
 
         return new ClosureAccountResponseDTO(
                 accountId,
@@ -196,20 +192,25 @@ public class AccountService {
 
     // Private methods - utils
     private String generateAccountNumber() {
-        return String.format("%09d", RANDOM.nextInt(1_000_000_000));
-    }
+        String accountNumber;
 
-    private String generateTokenHash(String code) {
-        try{
-            MessageDigest messageDigest = MessageDigest.getInstance("SHA-256");
-            byte[] hashBytes = messageDigest.digest(code.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(hashBytes);
-        }catch (NoSuchAlgorithmException ex) {
-            throw new IllegalStateException("SHA-256 Algorithm failed", ex);
-        }
+        do {
+            accountNumber = String.format("%09d", RANDOM.nextInt(1_000_000_000));
+        } while(accountRepository.existsByAccountNumber(accountNumber));
+        return accountNumber;
     }
 
     private ResourceNotFoundException accountNotFound() {
         return new ResourceNotFoundException("Account not found.", "Account not found.");
+    }
+
+    private Account getOwnedAccount(UUID accountId, UUID userId) {
+        return accountRepository.findByIdAndUserId(accountId, userId)
+                .orElseThrow(() -> accountNotFound());
+    }
+
+    private Account getOwnedAccountForUpdate(UUID accountId, UUID userId) {
+        return accountRepository.findByIdAndUserIdForUpdate(accountId, userId)
+                .orElseThrow(() -> accountNotFound());
     }
 }
