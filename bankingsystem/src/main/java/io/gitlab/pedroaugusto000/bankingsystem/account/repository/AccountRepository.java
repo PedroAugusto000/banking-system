@@ -25,8 +25,7 @@ public interface AccountRepository extends JpaRepository<Account, UUID> {
 
     List<Account> findByUserIdAndStatus(UUID userId, AccountStatus status);
 
-    @Query("select a.id from Account a where a.user.id = :userId")
-    Optional<UUID> findIdByUserId(@Param("userId") UUID userId);
+    Optional<Account> findByIdAndUserId(UUID id, UUID userId);
 
     @Query("select a.id from Account a where a.accountNumber = :number")
     Optional<UUID> findIdByAccountNumber(@Param("number") String number);
@@ -44,4 +43,9 @@ public interface AccountRepository extends JpaRepository<Account, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select a from Account a where a.id = :id")
     Optional<Account> findByIdForUpdate(@Param("id") UUID id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from Account a where a.id = :id and a.user.id = :userId")
+    Optional<Account> findByIdAndUserIdForUpdate(@Param("id") UUID id,
+                                                 @Param("userId") UUID userId);
 }

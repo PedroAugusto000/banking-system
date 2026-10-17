@@ -80,29 +80,21 @@ public class AccountService {
     // Get user account by ID
     @Transactional(readOnly = true)
     public AccountResponseDTO getAccountById(UUID accountId, UUID userId) {
-        Account findAccount = accountRepository.findById(accountId).orElseThrow(
-                () -> new ResourceNotFoundException("Account not found.", "Account not found."));
+        Account account = getOwnedAccount(accountId, userId);
 
-        if(!findAccount.getUser().getId().equals(userId)) {
-            throw new ResourceNotFoundException("Account not found.", "Account not found.");
-        }
-        return AccountResponseDTO.from(findAccount);
+        return AccountResponseDTO.from(account);
     }
 
     // Get Account Balance
     @Transactional(readOnly = true)
     public BalanceResponseDTO getAccountBalance(UUID accountId, UUID userId) {
-        Account findAccount = accountRepository.findById(accountId).orElseThrow(
-                () -> new ResourceNotFoundException("Account not found.", "Account not found."));
 
-        if(!findAccount.getUser().getId().equals(userId)) {
-            throw new ResourceNotFoundException("Account not found.", "Account not found.");
-        }
+        Account account = getOwnedAccount(accountId, userId);
 
         return new BalanceResponseDTO(
                 accountId,
-                findAccount.getAccountNumber(),
-                findAccount.getBalance(),
+                account.getAccountNumber(),
+                account.getBalance(),
                 "BRL"
         );
     }
@@ -112,12 +104,7 @@ public class AccountService {
     public MessageResponseDTO closeAccountRequest(UUID accountId, UUID userId) {
         Instant now = Instant.now();
 
-        Account account = accountRepository.findByIdForUpdate(accountId)
-                .orElseThrow(() -> accountNotFound());
-
-        if (!userId.equals(account.getUser().getId())) {
-            throw accountNotFound();
-        }
+        Account account = getOwnedAccountForUpdate(accountId, userId);
 
         AccountSecurityState state = accountSecurityStateRepository.findById(accountId)
                 .orElseThrow(() ->
@@ -149,8 +136,7 @@ public class AccountService {
     public ClosureAccountResponseDTO closeAccountConfirm(CodeRequestDTO requestDTO, UUID accountId, UUID userId) {
         Instant now = Instant.now();
 
-        Account account = accountRepository.findByIdForUpdate(accountId).orElseThrow(
-                () -> accountNotFound());
+        Account account = getOwnedAccountForUpdate(accountId, userId);
 
         AccountSecurityState state = accountSecurityStateRepository.findById(accountId).orElseThrow(() ->
                 new ResourceNotFoundException("Account token not found.", "Account token not found."));
@@ -224,5 +210,15 @@ public class AccountService {
 
     private ResourceNotFoundException accountNotFound() {
         return new ResourceNotFoundException("Account not found.", "Account not found.");
+    }
+
+    private Account getOwnedAccount(UUID accountId, UUID userId) {
+        return accountRepository.findByIdAndUserId(accountId, userId)
+                .orElseThrow(() -> accountNotFound());
+    }
+
+    private Account getOwnedAccountForUpdate(UUID accountId, UUID userId) {
+        return accountRepository.findByIdAndUserIdForUpdate(accountId, userId)
+                .orElseThrow(() -> accountNotFound());
     }
 }
