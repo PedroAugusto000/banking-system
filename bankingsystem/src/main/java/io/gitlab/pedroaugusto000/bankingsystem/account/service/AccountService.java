@@ -49,7 +49,7 @@ public class AccountService {
 
     // Open banking account
     @Transactional
-    public AccountResponseDTO createAcc(AccountRequestDTO requestDTO, UUID userId) {
+    public AccountResponseDTO createAccount(AccountRequestDTO requestDTO, UUID userId) {
         User user = userRepository.findById(userId).orElseThrow(
                 () -> new ResourceNotFoundException("User Not Found.", "User not found."));
 

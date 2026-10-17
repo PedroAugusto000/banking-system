@@ -33,7 +33,7 @@ public class AccountController {
             @RequestBody @Valid AccountRequestDTO requestDTO,
             @AuthenticationPrincipal CustomUserDetails userDetails
     ) {
-        AccountResponseDTO createService = accountService.createAcc(requestDTO, userDetails.getId());
+        AccountResponseDTO createService = accountService.createAccount(requestDTO, userDetails.getId());
         return ResponseEntity.status(HttpStatus.CREATED).body(createService);
     }
 
