@@ -14,6 +14,7 @@ import io.gitlab.pedroaugusto000.bankingsystem.application.dto.CodeRequestDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.application.dto.MessageResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.application.exception.ResourceNotFoundException;
 import io.gitlab.pedroaugusto000.bankingsystem.application.notification.NotificationService;
+import io.gitlab.pedroaugusto000.bankingsystem.application.util.HashUtils;
 import io.gitlab.pedroaugusto000.bankingsystem.user.model.User;
 import io.gitlab.pedroaugusto000.bankingsystem.user.repository.UserRepository;
 import org.springframework.stereotype.Service;
@@ -120,7 +121,8 @@ public class AccountService {
         }
 
         String code = String.format("%06d", RANDOM.nextInt(1_000_000));
-        state.startClosureRequest(generateTokenHash(code), now);
+        String codeHash = HashUtils.generateTokenHash(code);
+        state.startClosureRequest(codeHash, now);
 
         state.closureRequestCooldown(now);
 
@@ -164,7 +166,7 @@ public class AccountService {
             throw new ExpiredClosureCodeException();
         }
 
-        String codeHash = generateTokenHash(requestDTO.code());
+        String codeHash = HashUtils.generateTokenHash(requestDTO.code());
 
         boolean codeMatches = MessageDigest.isEqual(
                 state.getCodeHashClosureRequest().getBytes(StandardCharsets.UTF_8),
@@ -196,16 +198,6 @@ public class AccountService {
             accountNumber = String.format("%09d", RANDOM.nextInt(1_000_000_000));
         } while(accountRepository.existsByAccountNumber(accountNumber));
         return accountNumber;
-    }
-
-    private String generateTokenHash(String code) {
-        try{
-            MessageDigest messageDigest = MessageDigest.getInstance("SHA-256");
-            byte[] hashBytes = messageDigest.digest(code.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(hashBytes);
-        }catch (NoSuchAlgorithmException ex) {
-            throw new IllegalStateException("SHA-256 Algorithm failed", ex);
-        }
     }
 
     private ResourceNotFoundException accountNotFound() {
