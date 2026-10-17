@@ -47,7 +47,7 @@ public class TransactionService {
     @Transactional
     public TransactionResponseDTO depositFund(DepositRequestDTO requestDTO) {
 
-        Account destinationAccount = accountRepository.findById(requestDTO.toAccountId())
+        Account destinationAccount = accountRepository.findByIdForUpdate(requestDTO.toAccountId())
                 .orElseThrow(this::accountNotFound);
 
         if (destinationAccount.getStatus() != AccountStatus.ACTIVE) {
@@ -74,13 +74,7 @@ public class TransactionService {
 
     @Transactional
     public TransactionResponseDTO withdrawFund(WithdrawRequestDTO requestDTO, UUID userId) {
-        Account account = accountRepository.findById(requestDTO.fromAccountId()).orElseThrow(this::accountNotFound);
-
-        UUID userAccount = account.getUser().getId();
-
-        if(!userAccount.equals(userId)) {
-            throw accountNotFound();
-        }
+        Account account = accountRepository.findByIdAndUserIdForUpdate(requestDTO.fromAccountId(), userId).orElseThrow(this::accountNotFound);
 
         if (account.getStatus() != AccountStatus.ACTIVE) {
             throw new AccountNotActiveException();
@@ -103,7 +97,7 @@ public class TransactionService {
         account.withdraw(requestDTO.amount());
 
         transactionRepository.save(transaction);
-        
+
         return TransactionResponseDTO.from(transaction);
     }
 
