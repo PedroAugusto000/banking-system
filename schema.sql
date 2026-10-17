@@ -137,3 +137,9 @@ CREATE TABLE transactions (
     CONSTRAINT chk_transaction_amount
         CHECK (amount > 0)
 );
+
+CONSTRAINT
+
+CREATE UNIQUE INDEX uq_account_user_type_active
+ON account (user_id, account_type)
+WHERE status <> 'CLOSED';
