@@ -132,7 +132,7 @@ public class AccountService {
             throw new AccountHasBalanceException();
         }
 
-        String code = String.format("%06d", new SecureRandom().nextInt(1_000_000));
+        String code = String.format("%06d", RANDOM.nextInt(1_000_000));
         state.startClosureRequest(generateTokenHash(code), now);
 
         state.closureRequestCooldown(now);
@@ -172,8 +172,6 @@ public class AccountService {
         if(state.getCodeHashClosureRequest() == null || state.getCodeClosureRequestExpiresAt() == null) {
             throw new NoPendingClosureException();
         }
-
-        Instant expireAt = state.getCodeClosureRequestExpiresAt();
 
         if (state.getCodeClosureRequestExpiresAt().isBefore(now)) {
             state.clearClosureCode();
