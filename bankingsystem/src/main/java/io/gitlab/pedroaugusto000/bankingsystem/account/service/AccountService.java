@@ -110,52 +110,56 @@ public class AccountService {
     // Close Account (Request)
     @Transactional
     public MessageResponseDTO closeAccountRequest(UUID accountId, UUID userId) {
+        Instant now = Instant.now();
+
         Account account = accountRepository.findByIdForUpdate(accountId)
                 .orElseThrow(() -> accountNotFound());
 
-        // Verify user account - It's not the user? not found
-        if(!userId.equals(account.getUser().getId())) {
+        if (!userId.equals(account.getUser().getId())) {
             throw accountNotFound();
         }
+
+        AccountSecurityState state = accountSecurityStateRepository.findById(accountId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Account token not found.", "Account token not found."));
+
+        state.assertClosureRequestNotBlock(now);
 
         if (account.getStatus() == AccountStatus.CLOSED) {
             throw new AccountAlreadyClosedException();
         }
-
-        if(account.getBalance().compareTo(BigDecimal.ZERO) != 0) {
+        if (account.getBalance().compareTo(BigDecimal.ZERO) != 0) {
             throw new AccountHasBalanceException();
         }
 
-        AccountSecurityState accountSecurityState = accountSecurityStateRepository.findById(accountId).orElseThrow(() ->
-                new ResourceNotFoundException("Account token not found.", "Account token not found."));
-
-        // Generate token code
         String code = String.format("%06d", new SecureRandom().nextInt(1_000_000));
-        String codeHash = generateTokenHash(code);
+        state.startClosureRequest(generateTokenHash(code), now);
 
-        // Set codeHash and expiresAt
-        Instant now = Instant.now();
-        accountSecurityState.startClosureRequest(codeHash, now);
+        state.closureRequestCooldown(now);
 
-        String recipientEmail = account.getUser().getEmail();
-
-        accountSecurityStateRepository.save(accountSecurityState);
-
-        notificationService.sendAccountCodeClosure(recipientEmail, code);
-
+        notificationService.sendAccountCodeClosure(account.getUser().getEmail(), code);
         return new MessageResponseDTO("A confirmation email has been sent. The code expires in 5 minutes.");
     }
 
     // Close Account - Confirm
-    @Transactional
+    @Transactional(noRollbackFor = {
+            InvalidClosureCodeException.class,
+            ExpiredClosureCodeException.class
+    })
     public ClosureAccountResponseDTO closeAccountConfirm(CodeRequestDTO requestDTO, UUID accountId, UUID userId) {
+        Instant now = Instant.now();
 
         Account account = accountRepository.findByIdForUpdate(accountId).orElseThrow(
                 () -> accountNotFound());
 
+        AccountSecurityState state = accountSecurityStateRepository.findById(accountId).orElseThrow(() ->
+                new ResourceNotFoundException("Account token not found.", "Account token not found."));
+
         if(!userId.equals(account.getUser().getId())) {
             throw accountNotFound();
         }
+
+        state.assertClosureConfirmNotBlock(now);
 
         if (account.getStatus() == AccountStatus.CLOSED) {
             throw new AccountAlreadyClosedException();
@@ -165,31 +169,32 @@ public class AccountService {
             throw new AccountHasBalanceException();
         }
 
-        AccountSecurityState accountSecurityState = accountSecurityStateRepository.findById(accountId).orElseThrow(() ->
-                new ResourceNotFoundException("Account token not found.", "Account token not found."));
-
-        if(accountSecurityState.getCodeHashClosureRequest() == null || accountSecurityState.getCodeClosureRequestExpiresAt() == null) {
+        if(state.getCodeHashClosureRequest() == null || state.getCodeClosureRequestExpiresAt() == null) {
             throw new NoPendingClosureException();
+        }
+
+        Instant expireAt = state.getCodeClosureRequestExpiresAt();
+
+        if (state.getCodeClosureRequestExpiresAt().isBefore(now)) {
+            state.clearClosureCode();
+            throw new ExpiredClosureCodeException();
         }
 
         String codeHash = generateTokenHash(requestDTO.code());
 
-        if(!accountSecurityState.getCodeHashClosureRequest().equals(codeHash)) {
+        boolean codeMatches = MessageDigest.isEqual(
+                state.getCodeHashClosureRequest().getBytes(StandardCharsets.UTF_8),
+                codeHash.getBytes(StandardCharsets.UTF_8)
+        );
+
+        if (!codeMatches) {
+            state.registerClosureConfirmFailure(now);
             throw new InvalidClosureCodeException();
         }
 
-        // Verify expireAt
-        Instant expireAt = accountSecurityState.getCodeClosureRequestExpiresAt();
-        boolean codeIsExpired = expireAt.isBefore(Instant.now()); // It's expired == true
-        if(codeIsExpired) {
-            throw new ExpiredClosureCodeException();
-        }
-
         account.closeAccount();
-
-        accountSecurityState.resetClosureRequest();
-
-        accountSecurityStateRepository.save(accountSecurityState);
+        state.resetClosureRequest();
+        accountSecurityStateRepository.save(state);
 
         return new ClosureAccountResponseDTO(
                 accountId,
