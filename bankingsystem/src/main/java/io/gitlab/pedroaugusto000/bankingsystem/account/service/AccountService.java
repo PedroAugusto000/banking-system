@@ -119,7 +119,7 @@ public class AccountService {
         }
 
         if (account.getStatus() == AccountStatus.CLOSED) {
-            throw new IllegalStateException("Account already closed.");
+            throw new AccountAlreadyClosedException();
         }
 
         if(account.getBalance().compareTo(BigDecimal.ZERO) != 0) {
@@ -158,7 +158,7 @@ public class AccountService {
         }
 
         if (account.getStatus() == AccountStatus.CLOSED) {
-            throw new IllegalStateException("Account already closed.");
+            throw new AccountAlreadyClosedException();
         }
 
         if(account.getBalance().compareTo(BigDecimal.ZERO) != 0) {
