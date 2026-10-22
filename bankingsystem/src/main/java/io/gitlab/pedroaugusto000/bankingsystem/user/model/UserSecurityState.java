@@ -102,6 +102,13 @@ public class UserSecurityState {
         return changeEmailVerificationCodeExpiresAt;
     }
 
+    public String getVerificationCodeHash() {
+        return verificationCodeHash;
+    }
+
+    public Instant getVerificationCodeExpiresAt() {
+        return verificationCodeExpiresAt;
+    }
 
     // Setters
 

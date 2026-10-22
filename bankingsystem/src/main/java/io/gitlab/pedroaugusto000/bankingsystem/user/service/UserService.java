@@ -55,13 +55,12 @@ public class UserService {
     // Create user
     @Transactional
     public MessageResponseDTO create(UserRequestDTO userRequestDTO) {
-        Optional<User> existByEmail = userRepository.findByEmail(userRequestDTO.email());
-        Optional<User> existByCpf = userRepository.findByCpf(userRequestDTO.cpf());
 
-        if(existByEmail.isPresent()) {
+        if (userRepository.existsByEmail(userRequestDTO.email())) {
             notificationService.sendDuplicateRegistrationAlert(userRequestDTO.email());
             return GENERIC_RESPONSE;
         }
+        Optional<User> existByCpf = userRepository.findByCpf(userRequestDTO.cpf());
 
         if(existByCpf.isPresent()) {
             String email = existByCpf.get().getEmail();
