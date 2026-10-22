@@ -114,14 +114,11 @@ public class UserService {
         User user = findUserOrElseThrow(userId);
 
         // (rawpassword, encodedPassword)
-        boolean samePassword = passwordEncoder.matches(requestDTO.newPassword(), user.getPasswordHash());
-        boolean passwordsMatches = passwordEncoder.matches(requestDTO.currentPassword(), user.getPasswordHash());
-
-        if(!passwordsMatches) {
+        if(!passwordEncoder.matches(requestDTO.currentPassword(), user.getPasswordHash())) {
             throw new InvalidCurrentPasswordException();
         }
 
-        if(samePassword) {
+        if(passwordEncoder.matches(requestDTO.newPassword(), user.getPasswordHash())) {
             throw new SamePasswordException();
         }
 
