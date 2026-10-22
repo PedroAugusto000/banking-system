@@ -1,4 +1,4 @@
-package io.gitlab.pedroaugusto000.bankingsystem;
+package io.gitlab.pedroaugusto000.bankingsystem.service;
 
 import io.gitlab.pedroaugusto000.bankingsystem.account.repository.AccountRepository;
 import io.gitlab.pedroaugusto000.bankingsystem.application.dto.MessageResponseDTO;
@@ -11,7 +11,6 @@ import io.gitlab.pedroaugusto000.bankingsystem.user.model.enums.Status;
 import io.gitlab.pedroaugusto000.bankingsystem.user.repository.SecurityStateRepository;
 import io.gitlab.pedroaugusto000.bankingsystem.user.repository.UserRepository;
 import io.gitlab.pedroaugusto000.bankingsystem.user.service.UserService;
-import jakarta.mail.Message;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
