@@ -1,0 +1,32 @@
+package io.gitlab.pedroaugusto000.bankingsystem.service;
+
+import io.gitlab.pedroaugusto000.bankingsystem.account.repository.AccountRepository;
+import io.gitlab.pedroaugusto000.bankingsystem.application.notification.NotificationService;
+import io.gitlab.pedroaugusto000.bankingsystem.user.repository.SecurityStateRepository;
+import io.gitlab.pedroaugusto000.bankingsystem.user.repository.UserRepository;
+import io.gitlab.pedroaugusto000.bankingsystem.user.service.UserService;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
+@ExtendWith(MockitoExtension.class)
+abstract class UserServiceTestBase {
+
+
+    @Mock protected UserRepository userRepository;
+    @Mock protected PasswordEncoder passwordEncoder;
+    @Mock protected NotificationService notificationService;
+    @Mock protected SecurityStateRepository securityStateRepository;
+    @Mock protected AccountRepository accountRepository;
+
+    @InjectMocks
+    protected UserService userService;
+
+    protected static final String CPF = "12345678900";
+    protected static final String NAME = "Pedro";
+    protected static final String EMAIL = "pedro@email.com";
+    protected static final String RAW_PASSWORD = "password123";
+    protected static final String ENCODED_PASSWORD = "encoded-password";
+}
