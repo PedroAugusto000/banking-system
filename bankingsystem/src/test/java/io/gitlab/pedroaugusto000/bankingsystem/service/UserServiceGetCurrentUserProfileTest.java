@@ -43,9 +43,4 @@ public class UserServiceGetCurrentUserProfileTest extends UserServiceTestBase {
                 .isExactlyInstanceOf(ResourceNotFoundException.class)
                 .hasMessage("User Not Found.");
     }
-
-    // Private methods - Utils
-    private User newUser() {
-        return new User(CPF, NAME, EMAIL, ENCODED_PASSWORD);
-    }
 }

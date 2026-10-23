@@ -13,7 +13,6 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertAll;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
 
 @DisplayName("UserService.changePassword")
@@ -94,10 +93,5 @@ public class UserServiceChangePasswordTest extends UserServiceTestBase{
 
         verify(passwordEncoder, never()).encode(any());
         assertThat(user.getPasswordHash()).isEqualTo(ENCODED_PASSWORD);
-    }
-
-    // Private methods - Utils
-    private User newUser() {
-        return new User(CPF, NAME, EMAIL, ENCODED_PASSWORD);
     }
 }

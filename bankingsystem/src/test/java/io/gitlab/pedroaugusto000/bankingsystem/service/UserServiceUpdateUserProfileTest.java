@@ -56,9 +56,4 @@ public class UserServiceUpdateUserProfileTest extends UserServiceTestBase{
 
         verify(userRepository, never()).save(any());
     }
-
-    // Private methods - Utils
-    private User newUser() {
-        return new User(CPF, NAME, EMAIL, ENCODED_PASSWORD);
-    }
 }

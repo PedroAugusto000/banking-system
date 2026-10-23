@@ -2,6 +2,8 @@ package io.gitlab.pedroaugusto000.bankingsystem.service;
 
 import io.gitlab.pedroaugusto000.bankingsystem.account.repository.AccountRepository;
 import io.gitlab.pedroaugusto000.bankingsystem.application.notification.NotificationService;
+import io.gitlab.pedroaugusto000.bankingsystem.user.model.User;
+import io.gitlab.pedroaugusto000.bankingsystem.user.model.UserSecurityState;
 import io.gitlab.pedroaugusto000.bankingsystem.user.repository.SecurityStateRepository;
 import io.gitlab.pedroaugusto000.bankingsystem.user.repository.UserRepository;
 import io.gitlab.pedroaugusto000.bankingsystem.user.service.UserService;
@@ -13,7 +15,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 @ExtendWith(MockitoExtension.class)
 abstract class UserServiceTestBase {
-
 
     @Mock protected UserRepository userRepository;
     @Mock protected PasswordEncoder passwordEncoder;
@@ -29,4 +30,12 @@ abstract class UserServiceTestBase {
     protected static final String EMAIL = "pedro@email.com";
     protected static final String RAW_PASSWORD = "password123";
     protected static final String ENCODED_PASSWORD = "encoded-password";
+
+    protected User newUser() {
+        return new User(CPF, NAME, EMAIL, ENCODED_PASSWORD);
+    }
+
+    protected UserSecurityState newUserState(User user) {
+        return new UserSecurityState(user);
+    }
 }
