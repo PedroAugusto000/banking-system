@@ -110,18 +110,12 @@ public class UserSecurityState {
         return verificationCodeExpiresAt;
     }
 
-    // Setters
-
-    public void setVerificationCodeHash(String verificationCodeHash) {
-        this.verificationCodeHash = verificationCodeHash;
+    public int getChangeEmailRequestAttempts() {
+        return changeEmailRequestAttempts;
     }
 
-    public void setVerificationCodeExpiresAt(Instant verificationCodeExpiresAt) {
-        this.verificationCodeExpiresAt = verificationCodeExpiresAt;
-    }
-
-    public void setVerificationResendAvailableAt(Instant verificationResendAvailableAt) {
-        this.verificationResendAvailableAt = verificationResendAvailableAt;
+    public int getChangeEmailConfirmAttempts() {
+        return changeEmailConfirmAttempts;
     }
 
     // Domain methods
@@ -144,6 +138,10 @@ public class UserSecurityState {
 
     public boolean hasExpiredLock() {
         return lockedUntil != null && !lockedUntil.isAfter(Instant.now());
+    }
+
+    public boolean hasPendingEmailChange() {
+        return pendingEmailChange != null && changeEmailVerificationCodeExpiresAt != null;
     }
 
     // === Create User ===

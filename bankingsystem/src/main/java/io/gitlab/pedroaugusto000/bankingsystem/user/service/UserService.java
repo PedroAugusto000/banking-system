@@ -179,7 +179,7 @@ public class UserService {
 
         Instant expiresAt = userSecurityState.getChangeEmailVerificationCodeExpiresAt();
 
-        if(expiresAt == null) {
+        if (!userSecurityState.hasPendingEmailChange()) {
             throw new NoPendingEmailChangeException();
         }
 
