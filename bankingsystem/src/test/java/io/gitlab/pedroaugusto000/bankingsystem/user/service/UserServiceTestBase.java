@@ -1,4 +1,4 @@
-package io.gitlab.pedroaugusto000.bankingsystem.service;
+package io.gitlab.pedroaugusto000.bankingsystem.user.service;
 
 import io.gitlab.pedroaugusto000.bankingsystem.account.repository.AccountRepository;
 import io.gitlab.pedroaugusto000.bankingsystem.application.notification.NotificationService;
@@ -12,6 +12,9 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.util.UUID;
 
 @ExtendWith(MockitoExtension.class)
 abstract class UserServiceTestBase {
@@ -32,10 +35,15 @@ abstract class UserServiceTestBase {
     protected static final String ENCODED_PASSWORD = "encoded-password";
 
     protected User newUser() {
-        return new User(CPF, NAME, EMAIL, ENCODED_PASSWORD);
+        User user = new User(CPF, NAME, EMAIL, ENCODED_PASSWORD);
+        UUID userId = UUID.randomUUID();
+        ReflectionTestUtils.setField(user, "id", userId);
+        return user;
     }
 
     protected UserSecurityState newUserState(User user) {
-        return new UserSecurityState(user);
+        UserSecurityState userState = new UserSecurityState(user);
+        ReflectionTestUtils.setField(userState, "userId", user.getId());
+        return userState;
     }
 }

@@ -1,4 +1,4 @@
-package io.gitlab.pedroaugusto000.bankingsystem.service;
+package io.gitlab.pedroaugusto000.bankingsystem.user.service;
 
 import io.gitlab.pedroaugusto000.bankingsystem.application.dto.MessageResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.application.util.HashUtils;
