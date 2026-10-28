@@ -83,16 +83,11 @@ public class UserServiceChangeEmailRequestTest extends UserServiceTestBase{
         @DisplayName("Should set verification code expiration to 15 minutes from now when request is valid")
         void shouldSetCodeExpirationIn15Minutes_whenRequestIsValid() {
             // Act
-            Instant before = Instant.now();
             userService.changeEmail(new UserChangeEmailDTO(RAW_PASSWORD, NEW_EMAIL), userId);
-            Instant after = Instant.now();
 
             // Assert
             assertThat(userState.getChangeEmailVerificationCodeExpiresAt())
-                    .isBetween(
-                            before.plus(15, ChronoUnit.MINUTES),
-                            after.plus(15, ChronoUnit.MINUTES)
-                    );
+                    .isEqualTo(clock.instant().plus(15, ChronoUnit.MINUTES));
         }
 
         @Test

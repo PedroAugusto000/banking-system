@@ -22,6 +22,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
@@ -43,13 +44,15 @@ public class UserService {
     private static final long CHANGE_EMAIL_VERIFICATION_CODE_EXPIRES_IN_MINUTES = 15;
 
     private static final SecureRandom RANDOM = new SecureRandom();
+    private final Clock clock;
 
-    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, NotificationService notificationService, SecurityStateRepository securityStateRepository, AccountRepository accountRepository) {
+    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, NotificationService notificationService, SecurityStateRepository securityStateRepository, AccountRepository accountRepository, Clock clock) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.notificationService = notificationService;
         this.securityStateRepository = securityStateRepository;
         this.accountRepository = accountRepository;
+        this.clock = clock;
     }
 
     // Create user
@@ -82,7 +85,7 @@ public class UserService {
 
         UserSecurityState userSecurityState = new UserSecurityState(user);
 
-        userSecurityState.startActivationVerification(hashCode, Instant.now());
+        userSecurityState.startActivationVerification(hashCode, Instant.now(clock));
 
         securityStateRepository.save(userSecurityState);
 
@@ -129,7 +132,7 @@ public class UserService {
     // Change Email Request
     @Transactional(noRollbackFor = InvalidCurrentPasswordException.class)
     public MessageResponseDTO changeEmail(UserChangeEmailDTO requestDTO, UUID userId) {
-        Instant now = Instant.now();
+        Instant now = Instant.now(clock);
         String newEmail = requestDTO.newEmail();
 
         User user = findUserOrElseThrow(userId);
@@ -138,7 +141,7 @@ public class UserService {
 
         userSecurityState.assertChangeEmailNotBlocked(now);
 
-        if(!passwordEncoder.matches(requestDTO.currentPassword(), user.getPasswordHash())) {
+        if (!passwordEncoder.matches(requestDTO.currentPassword(), user.getPasswordHash())) {
             userSecurityState.registerChangeEmailRequestFailure(now);
             throw new InvalidCurrentPasswordException();
         }
@@ -169,7 +172,7 @@ public class UserService {
     // Confirm email change
     @Transactional(noRollbackFor = InvalidCodeEmailChangeException.class)
     public MessageResponseDTO confirmChangeEmail(VerificationCodeEmailChangeDTO requestDTO, UUID userId) {
-        Instant now = Instant.now();
+        Instant now = Instant.now(clock);
 
         User user = findUserOrElseThrow(userId);
         UserSecurityState userSecurityState = securityStateRepository.findById(userId)

@@ -10,10 +10,14 @@ import io.gitlab.pedroaugusto000.bankingsystem.user.service.UserService;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.UUID;
 
 @ExtendWith(MockitoExtension.class)
@@ -27,6 +31,9 @@ abstract class UserServiceTestBase {
 
     @InjectMocks
     protected UserService userService;
+
+    @Spy
+    protected Clock clock = Clock.fixed(Instant.parse("2026-01-01T10:00:00Z"), ZoneOffset.UTC);
 
     protected static final String CPF = "12345678900";
     protected static final String NAME = "Pedro";

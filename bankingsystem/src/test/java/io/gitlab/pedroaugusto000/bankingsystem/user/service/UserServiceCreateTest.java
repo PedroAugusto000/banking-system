@@ -35,6 +35,8 @@ public class UserServiceCreateTest extends UserServiceTestBase{
     private static final String EXPECTED_MESSAGE =
             "If the register is possible you'll receive an email with instructions.";
 
+    private static final Instant FIXED_NOW = Instant.parse("2026-01-01T10:00:00Z");
+
     @Test
     @DisplayName("Should return generic response")
     void shouldReturnGenericResponse() {
@@ -97,8 +99,8 @@ public class UserServiceCreateTest extends UserServiceTestBase{
                 () -> assertThat(state.getVerificationCodeHash())
                         .isEqualTo(HashUtils.generateTokenHash(sentCode)),
                 () -> assertThat(state.getVerificationCodeExpiresAt())
-                        .isAfter(Instant.now())
-                        .isBefore(Instant.now().plus(16, ChronoUnit.MINUTES))
+                        .isAfter(FIXED_NOW)
+                        .isBefore(FIXED_NOW.plus(16, ChronoUnit.MINUTES))
         );
     }
 
