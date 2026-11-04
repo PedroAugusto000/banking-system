@@ -8,14 +8,22 @@ import io.gitlab.pedroaugusto000.bankingsystem.auth.exception.InvalidCredentials
 import io.gitlab.pedroaugusto000.bankingsystem.auth.exception.UserLockedException;
 import io.gitlab.pedroaugusto000.bankingsystem.transaction.exception.ConcurrentTransactionException;
 import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.time.Instant;
 import java.util.List;
@@ -23,14 +31,17 @@ import java.util.List;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ErrorValidationDTO> handleValidationError(MethodArgumentNotValidException ex, HttpServletRequest request) {
+    public ResponseEntity<ErrorValidationDTO> handleValidationError(
+            MethodArgumentNotValidException ex, HttpServletRequest request) {
 
         List<FieldErrorDTO> errors = ex.getBindingResult().getFieldErrors().stream()
                 .map(fieldError -> new FieldErrorDTO(fieldError.getField(), fieldError.getDefaultMessage()))
                 .toList();
 
-        ErrorValidationDTO errorValidationDTO = new ErrorValidationDTO(
+        ErrorValidationDTO body = new ErrorValidationDTO(
                 "Validation error",
                 HttpStatus.BAD_REQUEST.value(),
                 "One or more fields are invalid.",
@@ -39,101 +50,96 @@ public class GlobalExceptionHandler {
                 errors
         );
 
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorValidationDTO);
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
     }
 
     @ExceptionHandler(BusinessException.class)
-    public ResponseEntity<ErrorResponseDTO> handleBusinessException(HttpServletRequest request, BusinessException ex){
-        ErrorResponseDTO body = new ErrorResponseDTO(
-                ex.getTitle(),
-                ex.getStatus().value(),
-                ex.getMessage(),
-                request.getRequestURI(),
-                Instant.now(),
-                ex.getCode()
-        );
-
-        return ResponseEntity.status(ex.getStatus()).body(body);
+    public ResponseEntity<ErrorResponseDTO> handleBusinessException(
+            BusinessException ex, HttpServletRequest request) {
+        return build(ex.getStatus(), ex.getTitle(), ex.getMessage(), ex.getCode(), request);
     }
 
     @ExceptionHandler(InvalidCredentialsException.class)
     public ResponseEntity<ErrorResponseDTO> handleInvalidCredentials(
-            InvalidCredentialsException ex,
-            HttpServletRequest request
-    ) {
-        ErrorResponseDTO body = new ErrorResponseDTO(
-                "Invalid credentials.",
-                HttpStatus.UNAUTHORIZED.value(),
-                ex.getMessage(),
-                request.getRequestURI(),
-                Instant.now(),
-                "INVALID_CREDENTIALS"
-        );
-
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(body);
+            InvalidCredentialsException ex, HttpServletRequest request) {
+        return build(HttpStatus.UNAUTHORIZED, "Invalid credentials.",
+                ex.getMessage(), "INVALID_CREDENTIALS", request);
     }
 
     @ExceptionHandler(BadCredentialsException.class)
-    public ResponseEntity<ErrorResponseDTO> handleBadCredentials(
-            BadCredentialsException ex,
-            HttpServletRequest request
-    ) {
-        ErrorResponseDTO body = new ErrorResponseDTO(
-                "Invalid credentials.",
-                HttpStatus.UNAUTHORIZED.value(),
-                "Cpf or password invalid.",
-                request.getRequestURI(),
-                Instant.now(),
-                "INVALID_CREDENTIALS"
-        );
-
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(body);
+    public ResponseEntity<ErrorResponseDTO> handleBadCredentials(HttpServletRequest request) {
+        return build(HttpStatus.UNAUTHORIZED, "Invalid credentials.",
+                "Cpf or password invalid.", "INVALID_CREDENTIALS", request);
     }
 
     @ExceptionHandler(UserLockedException.class)
     public ResponseEntity<ErrorResponseDTO> handleUserLocked(
-            UserLockedException ex,
-            HttpServletRequest request
-    ) {
-        ErrorResponseDTO body = new ErrorResponseDTO(
-                "Too many login attempts",
-                HttpStatus.TOO_MANY_REQUESTS.value(),
-                ex.getMessage(),
-                request.getRequestURI(),
-                Instant.now(),
-                "USER_LOCKED"
-        );
-
-        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
-                .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getRetryAfterSeconds()))
-                .body(body);
+            UserLockedException ex, HttpServletRequest request) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.set(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getRetryAfterSeconds()));
+        return build(HttpStatus.TOO_MANY_REQUESTS, "Too many login attempts",
+                ex.getMessage(), "USER_LOCKED", request, headers);
     }
 
     @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
     public ResponseEntity<ErrorResponseDTO> handleOptimisticLock(HttpServletRequest request) {
         ConcurrentTransactionException ex = new ConcurrentTransactionException();
-        ErrorResponseDTO body = new ErrorResponseDTO(
-                ex.getTitle(),
-                ex.getStatus().value(),
-                ex.getMessage(),
-                request.getRequestURI(),
-                Instant.now(),
-                ex.getCode()
-        );
-        return ResponseEntity.status(ex.getStatus()).body(body);
+        return build(ex.getStatus(), ex.getTitle(), ex.getMessage(), ex.getCode(), request);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorResponseDTO> handleUnreadableBody(HttpServletRequest request) {
+        return build(HttpStatus.BAD_REQUEST, "Malformed request.",
+                "Request body is missing or malformed.", "MALFORMED_REQUEST", request);
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ErrorResponseDTO> handleUnsupportedMediaType(HttpServletRequest request) {
+        return build(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Unsupported media type.",
+                "Content-Type is not supported.", "UNSUPPORTED_MEDIA_TYPE", request);
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ErrorResponseDTO> handleMethodNotAllowed(HttpServletRequest request) {
+        return build(HttpStatus.METHOD_NOT_ALLOWED, "Method not allowed.",
+                "HTTP method is not supported for this endpoint.", "METHOD_NOT_ALLOWED", request);
+    }
+
+    @ExceptionHandler({MissingServletRequestParameterException.class, MethodArgumentTypeMismatchException.class})
+    public ResponseEntity<ErrorResponseDTO> handleBadParameter(HttpServletRequest request) {
+        return build(HttpStatus.BAD_REQUEST, "Invalid parameter.",
+                "A request parameter is missing or has an invalid value.", "INVALID_PARAMETER", request);
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ErrorResponseDTO> handleNotFound(HttpServletRequest request) {
+        return build(HttpStatus.NOT_FOUND, "Not found.",
+                "The requested resource was not found.", "NOT_FOUND", request);
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ErrorResponseDTO> handleGenericInternalServerError(HttpServletRequest request) {
-        ErrorResponseDTO erro = new ErrorResponseDTO(
-                "Internal Server Error.",
-                HttpStatus.INTERNAL_SERVER_ERROR.value(),
-                "An unexpected error occurred. Please try again later.",
-                request.getRequestURI(),
-                Instant.now(),
-                "INTERNAL_ERROR"
-        );
+    public ResponseEntity<ErrorResponseDTO> handleGenericInternalServerError(
+            Exception ex, HttpServletRequest request) {
+        log.error("Unexpected error on {}", request.getRequestURI(), ex);
+        return build(HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error.",
+                "An unexpected error occurred. Please try again later.", "INTERNAL_ERROR", request);
+    }
 
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(erro);
+    private ResponseEntity<ErrorResponseDTO> build(HttpStatus status, String title, String detail,
+                                                   String code, HttpServletRequest request) {
+        return build(status, title, detail, code, request, null);
+    }
+
+    private ResponseEntity<ErrorResponseDTO> build(HttpStatus status, String title, String detail,
+                                                   String code, HttpServletRequest request,
+                                                   HttpHeaders headers) {
+        ErrorResponseDTO body = new ErrorResponseDTO(
+                title, status.value(), detail, request.getRequestURI(), Instant.now(), code);
+
+        ResponseEntity.BodyBuilder response = ResponseEntity.status(status);
+        if (headers != null) {
+            response.headers(headers);
+        }
+        return response.body(body);
     }
 }
