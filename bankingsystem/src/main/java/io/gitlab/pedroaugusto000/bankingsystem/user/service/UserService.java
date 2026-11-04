@@ -13,6 +13,7 @@ import io.gitlab.pedroaugusto000.bankingsystem.user.model.User;
 import io.gitlab.pedroaugusto000.bankingsystem.user.model.UserSecurityState;
 import io.gitlab.pedroaugusto000.bankingsystem.user.repository.SecurityStateRepository;
 import io.gitlab.pedroaugusto000.bankingsystem.user.repository.UserRepository;
+import org.jspecify.annotations.Nullable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

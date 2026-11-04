@@ -118,6 +118,10 @@ public class UserSecurityState {
         return changeEmailConfirmAttempts;
     }
 
+    public Instant getChangeEmailBlockedUntil() {
+        return changeEmailBlockedUntil;
+    }
+
     // Domain methods
     public void incrementFailedAttempts() {
         this.failedLoginAttempts++;
