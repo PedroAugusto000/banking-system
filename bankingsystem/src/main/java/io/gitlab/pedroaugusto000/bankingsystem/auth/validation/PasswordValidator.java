@@ -13,8 +13,8 @@ public class PasswordValidator implements ConstraintValidator<ValidPassword, Str
     private static final Pattern CONTAINS_UPPERCASE = Pattern.compile("[A-Z]");
     private static final Pattern CONTAINS_LOWERCASE = Pattern.compile("[a-z]");
     private static final Pattern CONTAINS_NUMBER = Pattern.compile("[0-9]");
-    private static final Pattern CONTAINS_SPECIAL_CH = Pattern.compile("[$#%&*]");
-
+    private static final Pattern CONTAINS_SPECIAL_CH =
+            Pattern.compile("[!@#$%^&*()_+\\-=\\[\\]{};':\"\\\\|,.<>/?`~]");
 
     @Override
     public boolean isValid(String password, ConstraintValidatorContext context) {
