@@ -4,6 +4,8 @@ import java.util.UUID;
 
 public record RefreshResponseDTO (
         String accessToken,
+        String refreshToken,
         UUID userId,
-        long expiresIn
+        long expiresIn,
+        long refreshExpiresIn
 ){}
