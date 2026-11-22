@@ -8,7 +8,7 @@ public class InvalidCurrentPasswordException extends BusinessException {
 
         super(
                 "INVALID_CURRENT_PASSWORD",
-                "Invalid Password",
+                "Invalid Password.",
                 "Current password does not match.",
                 HttpStatus.BAD_REQUEST
                 );

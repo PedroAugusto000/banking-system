@@ -12,7 +12,7 @@ public class ChangeEmailBlockedException extends BusinessException {
     public ChangeEmailBlockedException(Instant blockedUntil) {
         super(
                 "CHANGE_EMAIL_BLOCKED",
-                "Too many requests",
+                "Too many requests.",
                 "Too many email change requests. Try again later.",
                 HttpStatus.TOO_MANY_REQUESTS
         );

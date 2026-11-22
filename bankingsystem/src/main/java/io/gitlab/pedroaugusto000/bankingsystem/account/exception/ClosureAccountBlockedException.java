@@ -12,9 +12,9 @@ public class ClosureAccountBlockedException extends BusinessException {
     public ClosureAccountBlockedException(Instant blockedUntil) {
         super(
                 "CLOSURE_ACCOUNT_BLOCKED",
-                "Closure account blocked",
-                "Closure account is blocked until " + blockedUntil + ".",
-                HttpStatus.UNPROCESSABLE_ENTITY
+                "Too many requests.",
+                "Too many request. Try again in " + blockedUntil + ".",
+                HttpStatus.TOO_MANY_REQUESTS
         );
         this.blockedUntil = blockedUntil;
     }
