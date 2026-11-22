@@ -6,13 +6,17 @@ import io.gitlab.pedroaugusto000.bankingsystem.auth.dto.LoginRequestDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.auth.dto.LoginResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.auth.dto.RefreshRequestDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.auth.dto.RefreshResponseDTO;
+import io.gitlab.pedroaugusto000.bankingsystem.auth.exception.InvalidAccessTokenException;
 import io.gitlab.pedroaugusto000.bankingsystem.auth.exception.InvalidCredentialsException;
+import io.gitlab.pedroaugusto000.bankingsystem.auth.exception.InvalidRefreshTokenException;
 import io.gitlab.pedroaugusto000.bankingsystem.auth.exception.UserLockedException;
 import io.gitlab.pedroaugusto000.bankingsystem.user.model.User;
 import io.gitlab.pedroaugusto000.bankingsystem.user.model.UserSecurityState;
 import io.gitlab.pedroaugusto000.bankingsystem.user.model.enums.Status;
 import io.gitlab.pedroaugusto000.bankingsystem.user.repository.SecurityStateRepository;
 import io.gitlab.pedroaugusto000.bankingsystem.user.repository.UserRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -30,6 +34,8 @@ public class AuthService {
     private final SecurityStateRepository securityStateRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+
+    private static final Logger log = LoggerFactory.getLogger(AuthService.class);
 
     public AuthService(
             UserRepository userRepository,
@@ -74,7 +80,7 @@ public class AuthService {
 
         // 4. Validate credentials and ACTIVE status
         String password = dto.password();
-        boolean passwordMatches = password != null && passwordEncoder.matches(password, user.getPasswordHash());
+        boolean passwordMatches = passwordEncoder.matches(password, user.getPasswordHash());
         boolean isActive = user.getStatus() == Status.ACTIVE;
 
         if (!passwordMatches || !isActive) {
@@ -113,78 +119,68 @@ public class AuthService {
         );
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     public RefreshResponseDTO refreshToken(RefreshRequestDTO requestDTO) {
+        DecodedJWT jwt = decodeRefreshToken(requestDTO.refreshToken());
 
-        // Assignature validation and validate refreshToken expiration
-        DecodedJWT jwt;
-        try {
-            jwt = jwtService.tokenValidation(requestDTO.refreshToken());
-        } catch (JWTVerificationException | IllegalArgumentException e) {
-            throw new InvalidCredentialsException("Invalid or expired refresh token.");
-        }
-
-        // Token type it's refresh?
-        String tokenType = jwt.getClaim("type").asString();
-        if (!"REFRESH".equals(tokenType)) {
-            throw new InvalidCredentialsException("Invalid token type.");
-        }
-
-        // Extracting data for token
-        UUID userId;
-        try {
-            userId = UUID.fromString(jwt.getSubject());
-        } catch (IllegalArgumentException e) {
-            throw new InvalidCredentialsException("Invalid token subject.");
-        }
-
-        // Takes the Token Version from jwt
+        UUID userId = parseUserId(jwt);
         Integer tokenVersion = jwt.getClaim("tokenVersion").asInt();
 
-        // Search user in the database
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new InvalidCredentialsException("User not found."));
+                .orElseThrow(() -> reject("user not found: " + userId));
 
-        // Validate if the user is active
         if (user.getStatus() != Status.ACTIVE) {
-            throw new InvalidCredentialsException("User is not active.");
+            throw reject("user not active: " + userId);
         }
 
-        // Validate the tokenVersion | Revoke old sessions
         if (!Objects.equals(user.getTokenVersion(), tokenVersion)) {
-            throw new InvalidCredentialsException("Token has been revoked.");
+            throw reject("token revoked (version mismatch): " + userId);
         }
 
-        // Verify if the users account is blocked
-        UserSecurityState securityState = securityStateRepository.findById(user.getId()).orElse(null);
-        if (securityState != null && securityState.isLocked()) {
-            long remainingSeconds = Duration.between(Instant.now(), securityState.getLockedUntil()).getSeconds();
-            if (remainingSeconds < 1) {
-                remainingSeconds = 1;
-            }
-            long remainingMinutes = Math.max(1, (long) Math.ceil(remainingSeconds / 60.0));
-            throw new UserLockedException(remainingSeconds, remainingMinutes);
-        }
-
-        // Finally generate a new accessToken if everything it's ok
-        user.invalidateSessions();
         String newAccessToken = jwtService.generateAccessToken(user.getId(), user.getTokenVersion());
-
+        String newRefreshToken = jwtService.generateRefreshToken(user.getId(), user.getTokenVersion());
 
         return new RefreshResponseDTO(
                 newAccessToken,
+                newRefreshToken,
                 user.getId(),
-                jwtService.getAccessTokenExpirationSeconds()
+                jwtService.getAccessTokenExpirationSeconds(),
+                jwtService.getRefreshTokenExpirationSeconds()
         );
     }
 
     @Transactional
     public void logout(UUID userId) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new InvalidCredentialsException("User not found."));
+                .orElseThrow(() -> new InvalidAccessTokenException());
 
         user.invalidateSessions();
-        userRepository.save(user);
-        SecurityContextHolder.clearContext();
+    }
+
+    // Private Methods - Util
+    private DecodedJWT decodeRefreshToken(String token) {
+        DecodedJWT jwt;
+        try {
+            jwt = jwtService.tokenValidation(token);
+        } catch (JWTVerificationException | IllegalArgumentException e) {
+            throw reject("invalid signature/expired/malformed");
+        }
+        if (!"REFRESH".equals(jwt.getClaim("type").asString())) {
+            throw reject("wrong token type");
+        }
+        return jwt;
+    }
+
+    private UUID parseUserId(DecodedJWT jwt) {
+        try {
+            return UUID.fromString(jwt.getSubject());
+        } catch (IllegalArgumentException | NullPointerException e) {
+            throw reject("invalid subject");
+        }
+    }
+
+    private InvalidRefreshTokenException reject(String reason) {
+        log.debug("Refresh rejected: {}", reason);
+        return new InvalidRefreshTokenException();
     }
 }

@@ -9,7 +9,7 @@ public class AccountHasBalanceException extends BusinessException {
         super(
                 "ACCOUNT_HAS_BALANCE",
                 "Account can not be closed.",
-                "Account with positive balance cannot be closed.",
+                "An account with a non-zero balance cannot be closed.",
                 HttpStatus.UNPROCESSABLE_ENTITY
         );
     }

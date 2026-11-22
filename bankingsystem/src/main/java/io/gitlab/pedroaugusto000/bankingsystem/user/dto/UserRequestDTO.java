@@ -15,7 +15,7 @@ public record UserRequestDTO (
         String name,
 
         @NotBlank(message = "Email is required.")
-        @Email(message = "Email is not valid.")
+        @Email(message = "Email must be a valid email format.")
         String email,
 
         @NotBlank(message = "Password is required.")

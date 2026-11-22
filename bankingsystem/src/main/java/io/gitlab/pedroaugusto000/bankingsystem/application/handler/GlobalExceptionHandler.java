@@ -24,9 +24,13 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import tools.jackson.databind.exc.InvalidFormatException;
 
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -51,6 +55,49 @@ public class GlobalExceptionHandler {
         );
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<?> handleUnreadableBody(
+            HttpMessageNotReadableException ex, HttpServletRequest request) {
+
+        Throwable cause = ex.getCause();
+
+        if (cause instanceof InvalidFormatException ife
+                && ife.getTargetType() != null
+                && ife.getTargetType().isEnum()) {
+
+            String field = ife.getPath().stream()
+                    .map(ref -> ref.getPropertyName())
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.joining("."));
+
+            String accepted = Arrays.stream(ife.getTargetType().getEnumConstants())
+                    .map(Object::toString)
+                    .collect(Collectors.joining(", "));
+
+            String message = "Invalid value. Accepted values: [" + accepted + "]";
+
+            ErrorValidationDTO body = new ErrorValidationDTO(
+                    "Validation error",
+                    HttpStatus.BAD_REQUEST.value(),
+                    "One or more fields are invalid.",
+                    request.getRequestURI(),
+                    Instant.now(),
+                    List.of(new FieldErrorDTO(field, message))
+            );
+            return ResponseEntity.badRequest().body(body);
+        }
+
+        ErrorResponseDTO body = new ErrorResponseDTO(
+                "Malformed request.",
+                HttpStatus.BAD_REQUEST.value(),
+                "Request body is missing or malformed.",
+                request.getRequestURI(),
+                Instant.now(),
+                "MALFORMED_REQUEST"
+        );
+        return ResponseEntity.badRequest().body(body);
     }
 
     @ExceptionHandler(BusinessException.class)
@@ -85,12 +132,6 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponseDTO> handleOptimisticLock(HttpServletRequest request) {
         ConcurrentTransactionException ex = new ConcurrentTransactionException();
         return build(ex.getStatus(), ex.getTitle(), ex.getMessage(), ex.getCode(), request);
-    }
-
-    @ExceptionHandler(HttpMessageNotReadableException.class)
-    public ResponseEntity<ErrorResponseDTO> handleUnreadableBody(HttpServletRequest request) {
-        return build(HttpStatus.BAD_REQUEST, "Malformed request.",
-                "Request body is missing or malformed.", "MALFORMED_REQUEST", request);
     }
 
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)

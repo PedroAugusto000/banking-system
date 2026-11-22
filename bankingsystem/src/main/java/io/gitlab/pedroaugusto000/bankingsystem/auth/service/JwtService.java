@@ -22,9 +22,9 @@ public class JwtService {
     @Value("${jwt.refresh-Token.expiration-seconds}")
     private long refreshTokenExpirationSeconds;
 
-    private final static String TOKEN_TYPE = "type";
-    private final static String ACCESS_TOKEN = "ACCESS";
-    private final static String REFRESH_TOKEN = "REFRESH";
+    private static final String TOKEN_TYPE = "type";
+    private static final String ACCESS_TOKEN = "ACCESS";
+    private static final String REFRESH_TOKEN = "REFRESH";
 
     private Algorithm algorithm() {
         return Algorithm.HMAC256(secret);
@@ -32,12 +32,12 @@ public class JwtService {
 
     // Generate accessToken
     public String generateAccessToken(UUID userId, Integer tokenVersion) {
-        return buildToken(userId, accessTokenExpirationSeconds, tokenVersion, ACCESS_TOKEN);
+        return buildToken(userId, ACCESS_TOKEN, tokenVersion, accessTokenExpirationSeconds);
     }
 
     // Generate refreshToken
     public String generateRefreshToken(UUID userId, Integer tokenVersion) {
-        return buildToken(userId, refreshTokenExpirationSeconds, tokenVersion, REFRESH_TOKEN);
+        return buildToken(userId, REFRESH_TOKEN, tokenVersion, refreshTokenExpirationSeconds);
     }
 
     // Token validate
@@ -46,13 +46,15 @@ public class JwtService {
     }
 
     // Private Utils
-    private String buildToken(UUID userId, long expiration, Integer tokenVersion, String type) {
+    private String buildToken(UUID userId, String type, Integer tokenVersion, long expiration) {
+        Instant now = Instant.now();
+
         return JWT.create()
                 .withSubject(userId.toString())
                 .withClaim(TOKEN_TYPE, type)
                 .withClaim("tokenVersion", tokenVersion)
-                .withIssuedAt(Date.from(Instant.now()))
-                .withExpiresAt(Date.from(Instant.now().plusSeconds(expiration)))
+                .withIssuedAt(now)
+                .withExpiresAt(now.plusSeconds(expiration))
                 .sign(algorithm());
     }
 

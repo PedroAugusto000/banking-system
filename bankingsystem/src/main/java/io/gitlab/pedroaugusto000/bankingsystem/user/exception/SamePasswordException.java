@@ -8,7 +8,7 @@ public class SamePasswordException extends BusinessException {
 
         super(
                 "SAME_PASSWORD",
-                "Unprocessable Entity",
+                "Same current and new password.",
                 "New password cannot be the same as the current password.",
                 HttpStatus.UNPROCESSABLE_ENTITY
                 );

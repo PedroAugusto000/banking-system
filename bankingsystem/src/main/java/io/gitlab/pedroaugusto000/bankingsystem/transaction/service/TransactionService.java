@@ -51,7 +51,7 @@ public class TransactionService {
                 .orElseThrow(this::accountNotFound);
 
         if (destinationAccount.getStatus() != AccountStatus.ACTIVE) {
-            throw new AccountNotActiveException();
+            throw new AccountNotActiveException("Cannot deposit funds into an inactive or closed account.");
         }
 
         destinationAccount.deposit(requestDTO.amount());
@@ -77,7 +77,7 @@ public class TransactionService {
         Account account = accountRepository.findByIdAndUserIdForUpdate(requestDTO.fromAccountId(), userId).orElseThrow(this::accountNotFound);
 
         if (account.getStatus() != AccountStatus.ACTIVE) {
-            throw new AccountNotActiveException();
+            throw new AccountNotActiveException("Cannot withdraw funds into an inactive or closed account.");
         }
 
         if(requestDTO.amount().compareTo(account.getBalance()) > 0) {
