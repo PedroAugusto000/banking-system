@@ -46,7 +46,7 @@ public class User {
     private Instant updatedAt;
 
     @Column(name = "token_version", nullable = false)
-    private Integer tokenVersion = 0;
+    private int tokenVersion = 0;
 
     protected User() {}
 
@@ -114,11 +114,7 @@ public class User {
 
     // Invalidate User Session
     public void invalidateSessions() {
-        if (this.tokenVersion == null) {
-            this.tokenVersion = 1;
-        } else {
             this.tokenVersion++;
-        }
     }
 
     // Set the new email and invalidate session
