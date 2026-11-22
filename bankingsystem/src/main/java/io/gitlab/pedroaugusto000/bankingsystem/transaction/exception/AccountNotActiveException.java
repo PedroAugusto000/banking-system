@@ -4,12 +4,12 @@ import io.gitlab.pedroaugusto000.bankingsystem.application.exception.BusinessExc
 import org.springframework.http.HttpStatus;
 
 public class AccountNotActiveException extends BusinessException {
-    public AccountNotActiveException() {
+    public AccountNotActiveException(String message) {
 
         super(
                 "ACCOUNT_NOT_ACTIVE",
                 "Destination account is blocked or closed.",
-                "Cannot deposit funds into an inactive or closed account.",
+                message,
                 HttpStatus.UNPROCESSABLE_ENTITY
         );
     }
