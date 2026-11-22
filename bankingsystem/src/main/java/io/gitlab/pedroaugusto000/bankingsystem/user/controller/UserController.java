@@ -5,6 +5,7 @@ import io.gitlab.pedroaugusto000.bankingsystem.auth.security.CustomUserDetails;
 import io.gitlab.pedroaugusto000.bankingsystem.user.dto.*;
 import io.gitlab.pedroaugusto000.bankingsystem.user.service.UserService;
 import jakarta.validation.Valid;
+import org.apache.coyote.Response;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -24,6 +25,11 @@ public class UserController {
     public ResponseEntity<MessageResponseDTO> create(@RequestBody @Valid UserRequestDTO requestDTO) {
         MessageResponseDTO createUser = userService.create(requestDTO);
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(createUser);
+    }
+
+    @PostMapping("/activation")
+    public ResponseEntity<MessageResponseDTO> activateUserAccount(@RequestBody @Valid UserActivateAccountDTO dto) {
+        return ResponseEntity.ok(userService.activateUserAccount(dto));
     }
 
     @GetMapping("/me")
