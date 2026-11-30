@@ -9,7 +9,7 @@ public class ActiveAccountWithBalanceException extends BusinessException {
         super(
                 "ACTIVE_ACCOUNTS_EXIST",
                 "Active account with balance.",
-                "Cannot deactivate user with active accounts containing positive balance.",
+                "Cannot deactivate user with active accounts containing balance different from zero.",
                 HttpStatus.UNPROCESSABLE_ENTITY
         );
     }
