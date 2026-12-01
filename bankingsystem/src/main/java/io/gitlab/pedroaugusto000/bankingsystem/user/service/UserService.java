@@ -134,6 +134,11 @@ public class UserService {
         return new MessageResponseDTO("Account activated successfully.");
     }
 
+    // Resend Activate Code
+    public MessageResponseDTO resendActivateCode(UUID userId) {
+
+    }
+
     // Get current user profile
     @Transactional(readOnly = true)
     public UserResponseDTO getCurrentUserProfile(UUID userId) {
