@@ -136,7 +136,7 @@ public class UserService {
 
     // Resend Activate Code
     public MessageResponseDTO resendActivateCode(UUID userId) {
-
+        return new MessageResponseDTO("null");
     }
 
     // Get current user profile
