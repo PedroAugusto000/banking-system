@@ -6,7 +6,7 @@ import io.gitlab.pedroaugusto000.bankingsystem.account.repository.AccountReposit
 import io.gitlab.pedroaugusto000.bankingsystem.application.dto.MessageResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.application.exception.ResourceNotFoundException;
 import io.gitlab.pedroaugusto000.bankingsystem.application.notification.NotificationService;
-import io.gitlab.pedroaugusto000.bankingsystem.application.util.HashUtils;
+import io.gitlab.pedroaugusto000.bankingsystem.common.util.HashUtils;
 import io.gitlab.pedroaugusto000.bankingsystem.user.dto.*;
 import io.gitlab.pedroaugusto000.bankingsystem.user.exception.*;
 import io.gitlab.pedroaugusto000.bankingsystem.user.model.User;
@@ -14,7 +14,6 @@ import io.gitlab.pedroaugusto000.bankingsystem.user.model.UserSecurityState;
 import io.gitlab.pedroaugusto000.bankingsystem.user.model.enums.Status;
 import io.gitlab.pedroaugusto000.bankingsystem.user.repository.SecurityStateRepository;
 import io.gitlab.pedroaugusto000.bankingsystem.user.repository.UserRepository;
-import org.jspecify.annotations.Nullable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,12 +21,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -111,8 +108,8 @@ public class UserService {
 
         securityState.assertActivationAccountNotBlocked(now);
 
-        Instant expiresAt = securityState.getVerificationCodeExpiresAt();
-        String storedHash = securityState.getVerificationCodeHash();
+        Instant expiresAt = securityState.getActivationCodeExpiresAt();
+        String storedHash = securityState.getActivationCodeHash();
 
         if (expiresAt == null || storedHash == null || now.isAfter(expiresAt)) {
             throw new InvalidActivationCodeException();
@@ -132,6 +129,32 @@ public class UserService {
         securityState.clearActivationUserAccount();
 
         return new MessageResponseDTO("Account activated successfully.");
+    }
+
+    // Resend Activate Code
+    // A resend is only allowed after the 60-second cooldown, counted from the issuance of the last activation code (see "1. User Registration").
+    // The failed attempt counter is reset (see "2. Account Activation").
+    // The 60-second cooldown restarts.
+    @Transactional
+    public MessageResponseDTO resendActivateCode(EmailRequestDTO requestDTO) {
+        String email = requestDTO.email();
+        Instant now = Instant.now(clock);
+
+        String generatedCode = String.format("%06d", RANDOM.nextInt(1_000_000));
+        String codeHash = HashUtils.generateTokenHash(generatedCode);
+
+        userRepository.findByEmail(email)
+                .filter(User::canResendActivationCode)
+                .flatMap(u -> securityStateRepository.findByUserEmailForUpdate(email))
+                .filter(state -> state.canResendVerification(now))
+                .ifPresent(state -> {
+                    state.startActivationVerification(codeHash, now);
+                    securityStateRepository.save(state);
+
+                    notificationService.resendActivationCode(email, generatedCode);
+                });
+
+        return new MessageResponseDTO("If the account is pending activation you'll receive an email with a new code.");
     }
 
     // Get current user profile
@@ -220,7 +243,7 @@ public class UserService {
 
         userSecurityState.assertChangeEmailConfirmNotBlocked(now);
 
-        Instant expiresAt = userSecurityState.getChangeEmailVerificationCodeExpiresAt();
+        Instant expiresAt = userSecurityState.getEmailChangeCodeExpiresAt();
 
         if (!userSecurityState.hasPendingEmailChange()) {
             throw new NoPendingEmailChangeException();
@@ -232,7 +255,7 @@ public class UserService {
 
         String confirmCode = HashUtils.generateTokenHash(requestDTO.code());
 
-        String storedHash = userSecurityState.getChangeEmailVerificationCodeHash();
+        String storedHash = userSecurityState.getEmailChangeCodeHash();
 
         if(storedHash == null || !MessageDigest.isEqual(
                 confirmCode.getBytes(StandardCharsets.UTF_8),
@@ -242,7 +265,7 @@ public class UserService {
             throw new InvalidCodeEmailChangeException();
         }
 
-        String pendingEmail = userSecurityState.getPendingEmailChange();
+        String pendingEmail = userSecurityState.getEmailChangePendingEmail();
 
         if(userRepository.existsByEmail(pendingEmail)) {
             throw new EmailAlreadyInUseException();

@@ -14,7 +14,7 @@ import io.gitlab.pedroaugusto000.bankingsystem.application.dto.CodeRequestDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.application.dto.MessageResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.application.exception.ResourceNotFoundException;
 import io.gitlab.pedroaugusto000.bankingsystem.application.notification.NotificationService;
-import io.gitlab.pedroaugusto000.bankingsystem.application.util.HashUtils;
+import io.gitlab.pedroaugusto000.bankingsystem.common.util.HashUtils;
 import io.gitlab.pedroaugusto000.bankingsystem.user.model.User;
 import io.gitlab.pedroaugusto000.bankingsystem.user.repository.UserRepository;
 import org.springframework.stereotype.Service;
@@ -23,10 +23,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Instant;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 
@@ -157,11 +155,11 @@ public class AccountService {
             throw new AccountHasBalanceException();
         }
 
-        if(state.getCodeHashClosureRequest() == null || state.getCodeClosureRequestExpiresAt() == null) {
+        if(state.getClosureCodeHash() == null || state.getClosureCodeExpiresAt() == null) {
             throw new NoPendingClosureException();
         }
 
-        if (state.getCodeClosureRequestExpiresAt().isBefore(now)) {
+        if (state.getClosureCodeExpiresAt().isBefore(now)) {
             state.clearClosureCode();
             throw new ExpiredClosureCodeException();
         }
@@ -169,7 +167,7 @@ public class AccountService {
         String codeHash = HashUtils.generateTokenHash(requestDTO.code());
 
         boolean codeMatches = MessageDigest.isEqual(
-                state.getCodeHashClosureRequest().getBytes(StandardCharsets.UTF_8),
+                state.getClosureCodeHash().getBytes(StandardCharsets.UTF_8),
                 codeHash.getBytes(StandardCharsets.UTF_8)
         );
 

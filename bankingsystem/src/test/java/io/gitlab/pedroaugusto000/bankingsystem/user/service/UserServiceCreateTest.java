@@ -1,7 +1,7 @@
 package io.gitlab.pedroaugusto000.bankingsystem.user.service;
 
 import io.gitlab.pedroaugusto000.bankingsystem.application.dto.MessageResponseDTO;
-import io.gitlab.pedroaugusto000.bankingsystem.application.util.HashUtils;
+import io.gitlab.pedroaugusto000.bankingsystem.common.util.HashUtils;
 import io.gitlab.pedroaugusto000.bankingsystem.user.dto.UserRequestDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.user.model.User;
 import io.gitlab.pedroaugusto000.bankingsystem.user.model.UserSecurityState;
@@ -96,9 +96,9 @@ public class UserServiceCreateTest extends UserServiceTestBase{
 
         assertAll(
                 () -> assertThat(state.getUser()).isSameAs(userCaptor.getValue()),
-                () -> assertThat(state.getVerificationCodeHash())
+                () -> assertThat(state.getActivationCodeHash())
                         .isEqualTo(HashUtils.generateTokenHash(sentCode)),
-                () -> assertThat(state.getVerificationCodeExpiresAt())
+                () -> assertThat(state.getActivationCodeExpiresAt())
                         .isAfter(FIXED_NOW)
                         .isBefore(FIXED_NOW.plus(16, ChronoUnit.MINUTES))
         );

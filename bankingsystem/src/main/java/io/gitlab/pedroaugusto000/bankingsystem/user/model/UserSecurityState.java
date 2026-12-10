@@ -1,5 +1,6 @@
 package io.gitlab.pedroaugusto000.bankingsystem.user.model;
 
+import io.gitlab.pedroaugusto000.bankingsystem.common.model.AttemptLimiter;
 import io.gitlab.pedroaugusto000.bankingsystem.user.exception.ActivationAccountCooldownException;
 import io.gitlab.pedroaugusto000.bankingsystem.user.exception.ChangeEmailBlockedException;
 import io.gitlab.pedroaugusto000.bankingsystem.user.exception.ChangeEmailConfirmBlockedException;
@@ -12,10 +13,24 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-@Table(name = "user_security_state")
+@Table(name = "user_security_states")
 @EntityListeners(AuditingEntityListener.class)
 public class UserSecurityState {
 
+    // ===== Policies =====
+    private static final Duration ACTIVATION_CODE_TTL = Duration.ofMinutes(15);
+    private static final Duration ACTIVATION_RESEND_COOLDOWN = Duration.ofSeconds(60);
+    private static final int ACTIVATION_MAX_ATTEMPTS = 5;
+    private static final Duration ACTIVATION_LOCKOUT = Duration.ofSeconds(60);
+
+    private static final int EMAIL_REQUEST_MAX_ATTEMPTS = 5;
+    private static final Duration EMAIL_REQUEST_LOCKOUT = Duration.ofMinutes(5);
+    private static final Duration EMAIL_REQUEST_SUCCESS_COOLDOWN = Duration.ofMinutes(3);
+
+    private static final int EMAIL_CONFIRM_MAX_ATTEMPTS = 5;
+    private static final Duration EMAIL_CONFIRM_LOCKOUT = Duration.ofMinutes(5);
+
+    // ===== Identity =====
     @Id
     @Column(name = "user_id")
     private UUID userId;
@@ -25,229 +40,174 @@ public class UserSecurityState {
     @JoinColumn(name = "user_id")
     private User user;
 
-    @Column(name = "failed_login_attempts", nullable = false)
-    private int failedLoginAttempts = 0;
-
-    @Column(name = "locked_until")
-    private Instant lockedUntil;
-
     @LastModifiedDate
-    @Column(name = "updated_at")
+    @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
-    // User register
-    @Column(name = "verification_code_hash", length = 100)
-    private String verificationCodeHash;
+    // ===== Login =====
+    @Embedded
+    @AttributeOverrides({
+            @AttributeOverride(name = "attempts", column = @Column(name = "login_failed_attempts", nullable = false)),
+            @AttributeOverride(name = "blockedUntil", column = @Column(name = "login_blocked_until"))
+    })
+    private AttemptLimiter loginLimiter = new AttemptLimiter();
 
-    @Column(name = "verification_code_expires_at")
-    private Instant verificationCodeExpiresAt;
+    // ===== User account activation =====
+    @Column(name = "activation_code_hash", length = 100)
+    private String activationCodeHash;
 
-    @Column(name = "verification_resend_available_at")
-    private Instant verificationResendAvailableAt;
+    @Column(name = "activation_code_expires_at")
+    private Instant activationCodeExpiresAt;
 
-    // Activation Account
-    @Column(name = "failed_activation_account_attempts", nullable = false)
-    private int failedActivationAccountAttempts = 0;
+    @Column(name = "activation_resend_available_at")
+    private Instant activationResendAvailableAt;
 
-    @Column(name = "activation_account_blocked_until")
-    private Instant activationAccountBlockedUntil;
+    @Embedded
+    @AttributeOverrides({
+            @AttributeOverride(name = "attempts", column = @Column(name = "activation_failed_attempts", nullable = false)),
+            @AttributeOverride(name = "blockedUntil", column = @Column(name = "activation_blocked_until"))
+    })
+    private AttemptLimiter activationLimiter = new AttemptLimiter();
 
-    // User change email
-    @Column(name = "change_email_verification_code_hash", length = 100)
-    private String changeEmailVerificationCodeHash;
+    // ===== Email exchange =====
+    @Column(name = "email_change_pending_email", length = 100)
+    private String emailChangePendingEmail;
 
-    @Column(name = "pending_email_change", length = 100)
-    private String pendingEmailChange;
+    @Column(name = "email_change_code_hash", length = 100)
+    private String emailChangeCodeHash;
 
-    @Column(name = "change_email_verification_code_expires_at")
-    private Instant changeEmailVerificationCodeExpiresAt;
+    @Column(name = "email_change_code_expires_at")
+    private Instant emailChangeCodeExpiresAt;
 
-    @Column(name = "change_email_request_attempts", nullable = false)
-    private int changeEmailRequestAttempts = 0;
+    @Embedded
+    @AttributeOverrides({
+            @AttributeOverride(name = "attempts", column = @Column(name = "email_change_request_failed_attempts", nullable = false)),
+            @AttributeOverride(name = "blockedUntil", column = @Column(name = "email_change_request_blocked_until"))
+    })
+    private AttemptLimiter emailRequestLimiter = new AttemptLimiter();
 
-    @Column(name = "change_email_blocked_until")
-    private Instant changeEmailBlockedUntil;
+    @Embedded
+    @AttributeOverrides({
+            @AttributeOverride(name = "attempts", column = @Column(name = "email_change_confirm_failed_attempts", nullable = false)),
+            @AttributeOverride(name = "blockedUntil", column = @Column(name = "email_change_confirm_blocked_until"))
+    })
+    private AttemptLimiter emailConfirmLimiter = new AttemptLimiter();
 
-    @Column(name = "change_email_confirm_attempts", nullable = false)
-    private int changeEmailConfirmAttempts = 0;
-
-    @Column(name = "change_email_confirm_blocked_until")
-    private Instant changeEmailConfirmBlockedUntil;
-
-    // Constructors
+    // ===== Constructor =====
     protected UserSecurityState() {}
 
     public UserSecurityState(User user) {
         this.user = user;
     }
 
-    // Getters
-    public Instant getLockedUntil() {
-        return lockedUntil;
+    // ===== Login =====
+    public void incrementFailedAttempts() { loginLimiter.incrementAttempts(); }
+
+    public void lockUntil(Instant until) { loginLimiter.blockUntil(until); }
+
+    public void resetFailedAttempts() { loginLimiter.reset(); }
+
+    public boolean isLocked(Instant now) { return loginLimiter.isBlocked(now); }
+
+    public boolean hasExpiredLock(Instant now) {
+        return loginLimiter.getBlockedUntil() != null && !loginLimiter.isBlocked(now);
     }
 
-    public UUID getUserId() {
-        return userId;
-    }
-
-    public User getUser() {
-        return user;
-    }
-
-    public int getFailedLoginAttempts() {
-        return failedLoginAttempts;
-    }
-
-    public String getChangeEmailVerificationCodeHash() {
-        return changeEmailVerificationCodeHash;
-    }
-
-    public String getPendingEmailChange() {
-        return pendingEmailChange;
-    }
-
-    public Instant getChangeEmailVerificationCodeExpiresAt() {
-        return changeEmailVerificationCodeExpiresAt;
-    }
-
-    public String getVerificationCodeHash() {
-        return verificationCodeHash;
-    }
-
-    public Instant getVerificationCodeExpiresAt() {
-        return verificationCodeExpiresAt;
-    }
-
-    public int getChangeEmailRequestAttempts() {
-        return changeEmailRequestAttempts;
-    }
-
-    public int getChangeEmailConfirmAttempts() {
-        return changeEmailConfirmAttempts;
-    }
-
-    public Instant getChangeEmailBlockedUntil() {
-        return changeEmailBlockedUntil;
-    }
-
-    // Domain methods
-    public void incrementFailedAttempts() {
-        this.failedLoginAttempts++;
-    }
-
-    public void resetFailedAttempts() {
-        this.failedLoginAttempts = 0;
-        this.lockedUntil = null;
-    }
-
-    public void lockUntil(Instant lockTime) {
-        this.lockedUntil = lockTime;
-    }
-
-    public boolean isLocked() {
-        return lockedUntil != null && lockedUntil.isAfter(Instant.now());
-    }
-
-    public boolean hasExpiredLock() {
-        return lockedUntil != null && !lockedUntil.isAfter(Instant.now());
-    }
-
-    public boolean hasPendingEmailChange() {
-        return pendingEmailChange != null && changeEmailVerificationCodeExpiresAt != null;
-    }
-
-    // === Create User ===
-    private static final Duration VERIFICATION_CODE_EXPIRES_IN = Duration.ofMinutes(15);
-    private static final Duration VERIFICATION_CODE_RESEND_COOLDOWN = Duration.ofSeconds(60);
-
+    // ===== User account activation =====
     public void startActivationVerification(String codeHash, Instant now) {
-        this.verificationCodeHash = codeHash;
-        this.verificationCodeExpiresAt = now.plus(VERIFICATION_CODE_EXPIRES_IN);
-        this.verificationResendAvailableAt = now.plus(VERIFICATION_CODE_RESEND_COOLDOWN);
-        this.failedActivationAccountAttempts = 0;
-    }
-
-    // === Change Email ===
-    // Constants for email change request
-    private static final int CHANGE_EMAIL_MAX_ATTEMPTS = 5;
-    private static final Duration CHANGE_EMAIL_SUCCESS_COOLDOWN = Duration.ofMinutes(3);
-    private static final Duration CHANGE_EMAIL_LOCKOUT = Duration.ofMinutes(5);
-
-    // Constants for email change confirm
-    private static final int CHANGE_EMAIL_CONFIRM_MAX_ATTEMPTS = 5;
-    private static final Duration CHANGE_EMAIL_CONFIRM_LOCKOUT = Duration.ofMinutes(5);
-
-    public void assertChangeEmailNotBlocked(Instant now) {
-        if (changeEmailBlockedUntil != null && now.isBefore(changeEmailBlockedUntil)) {
-            throw new ChangeEmailBlockedException(changeEmailBlockedUntil);
-        }
-    }
-
-    public void registerChangeEmailRequestFailure(Instant now) {
-        this.changeEmailRequestAttempts++;
-        if (this.changeEmailRequestAttempts >= CHANGE_EMAIL_MAX_ATTEMPTS) {
-            this.changeEmailBlockedUntil = now.plus(CHANGE_EMAIL_LOCKOUT);
-            this.changeEmailRequestAttempts = 0;
-        }
-    }
-
-    public void registerChangeEmailRequestSuccess(Instant now) {
-        this.changeEmailRequestAttempts = 0;
-        this.changeEmailBlockedUntil = now.plus(CHANGE_EMAIL_SUCCESS_COOLDOWN);
-    }
-
-    public void startEmailChange(String newEmail, String codeHash, Instant expiresAt) {
-        this.pendingEmailChange = newEmail;
-        this.changeEmailVerificationCodeHash = codeHash;
-        this.changeEmailVerificationCodeExpiresAt = expiresAt;
-        this.changeEmailConfirmAttempts = 0;
-    }
-
-    public void assertChangeEmailConfirmNotBlocked(Instant now) {
-        if (changeEmailConfirmBlockedUntil != null && now.isBefore(changeEmailConfirmBlockedUntil)) {
-            throw new ChangeEmailConfirmBlockedException(changeEmailConfirmBlockedUntil);
-        }
-    }
-
-    public void registerChangeEmailConfirmFailure(Instant now) {
-        this.changeEmailConfirmAttempts++;
-        if (this.changeEmailConfirmAttempts >= CHANGE_EMAIL_CONFIRM_MAX_ATTEMPTS) {
-            this.changeEmailConfirmBlockedUntil = now.plus(CHANGE_EMAIL_CONFIRM_LOCKOUT);
-            this.changeEmailConfirmAttempts = 0;
-        }
-    }
-
-    public void clearPendingEmailChange() {
-        this.pendingEmailChange = null;
-        this.changeEmailVerificationCodeHash = null;
-        this.changeEmailVerificationCodeExpiresAt = null;
-        this.changeEmailConfirmAttempts = 0;
-        this.changeEmailConfirmBlockedUntil = null;
-    }
-
-    // === Activation User Account ===
-    private static final int ACTIVATION_ACCOUNT_MAX_ATTEMPTS = 5;
-    private static final Duration ACTIVATION_ACCOUNT_COOLDOWN = Duration.ofSeconds(60);
-
-    public void registerActivationAccountFailure(Instant now) {
-        this.failedActivationAccountAttempts++;
-        if(failedActivationAccountAttempts >= ACTIVATION_ACCOUNT_MAX_ATTEMPTS) {
-            this.activationAccountBlockedUntil = now.plus(ACTIVATION_ACCOUNT_COOLDOWN);
-            this.verificationCodeHash = null;
-            this.failedActivationAccountAttempts = 0;
-        }
+        this.activationCodeHash = codeHash;
+        this.activationCodeExpiresAt = now.plus(ACTIVATION_CODE_TTL);
+        this.activationResendAvailableAt = now.plus(ACTIVATION_RESEND_COOLDOWN);
+        activationLimiter.resetAttempts();
     }
 
     public void assertActivationAccountNotBlocked(Instant now) {
-        if (activationAccountBlockedUntil != null && now.isBefore(activationAccountBlockedUntil)) {
+        if (activationLimiter.isBlocked(now)) {
             throw new ActivationAccountCooldownException();
         }
     }
 
+    public void registerActivationAccountFailure(Instant now) {
+        activationLimiter.registerFailure(now, ACTIVATION_MAX_ATTEMPTS, ACTIVATION_LOCKOUT);
+        if (activationLimiter.isBlocked(now)) {
+            this.activationCodeHash = null; // invalidates the code when blocked
+        }
+    }
+
     public void clearActivationUserAccount() {
-        this.failedActivationAccountAttempts = 0;
-        this.activationAccountBlockedUntil = null;
-        this.verificationCodeHash = null;
-        this.verificationCodeExpiresAt = null;
+        activationLimiter.reset();
+        this.activationCodeHash = null;
+        this.activationCodeExpiresAt = null;
+    }
+
+    public boolean canResendVerification(Instant now) {
+        return activationResendAvailableAt == null || !now.isBefore(activationResendAvailableAt);
+    }
+
+    // ===== Email exchange: request =====
+    public void assertChangeEmailNotBlocked(Instant now) {
+        if (emailRequestLimiter.isBlocked(now)) {
+            throw new ChangeEmailBlockedException(emailRequestLimiter.getBlockedUntil());
+        }
+    }
+
+    public void registerChangeEmailRequestFailure(Instant now) {
+        emailRequestLimiter.registerFailure(now, EMAIL_REQUEST_MAX_ATTEMPTS, EMAIL_REQUEST_LOCKOUT);
+    }
+
+    public void registerChangeEmailRequestSuccess(Instant now) {
+        emailRequestLimiter.resetAttempts();
+        emailRequestLimiter.blockUntil(now.plus(EMAIL_REQUEST_SUCCESS_COOLDOWN));
+    }
+
+    public void startEmailChange(String newEmail, String codeHash, Instant expiresAt) {
+        this.emailChangePendingEmail = newEmail;
+        this.emailChangeCodeHash = codeHash;
+        this.emailChangeCodeExpiresAt = expiresAt;
+        emailConfirmLimiter.resetAttempts();
+    }
+
+    // ===== Email exchange: confirmation =====
+    public void assertChangeEmailConfirmNotBlocked(Instant now) {
+        if (emailConfirmLimiter.isBlocked(now)) {
+            throw new ChangeEmailConfirmBlockedException(emailConfirmLimiter.getBlockedUntil());
+        }
+    }
+
+    public void registerChangeEmailConfirmFailure(Instant now) {
+        emailConfirmLimiter.registerFailure(now, EMAIL_CONFIRM_MAX_ATTEMPTS, EMAIL_CONFIRM_LOCKOUT);
+    }
+
+    public void clearPendingEmailChange() {
+        this.emailChangePendingEmail = null;
+        this.emailChangeCodeHash = null;
+        this.emailChangeCodeExpiresAt = null;
+        emailConfirmLimiter.reset();
+    }
+
+    public boolean hasPendingEmailChange() {
+        return emailChangePendingEmail != null && emailChangeCodeExpiresAt != null;
+    }
+
+    // ===== Getters =====
+    public UUID getUserId() { return userId; }
+    public User getUser() { return user; }
+
+    public Instant getLockedUntil() { return loginLimiter.getBlockedUntil(); }
+    public int getFailedLoginAttempts() { return loginLimiter.getAttempts(); }
+
+    public String getActivationCodeHash() { return activationCodeHash; }
+    public Instant getActivationCodeExpiresAt() { return activationCodeExpiresAt; }
+
+    public String getEmailChangePendingEmail() { return emailChangePendingEmail; }
+    public String getEmailChangeCodeHash() { return emailChangeCodeHash; }
+    public Instant getEmailChangeCodeExpiresAt() { return emailChangeCodeExpiresAt; }
+
+    public int getEmailRequestLimiterAttempts() {
+        return emailRequestLimiter.getAttempts();
+    }
+
+    public int getEmailConfirmLimiterAttempts() {
+        return emailConfirmLimiter.getAttempts();
     }
 }

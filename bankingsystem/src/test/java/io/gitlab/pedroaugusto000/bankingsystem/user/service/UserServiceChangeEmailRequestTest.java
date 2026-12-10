@@ -2,7 +2,7 @@ package io.gitlab.pedroaugusto000.bankingsystem.user.service;
 
 import io.gitlab.pedroaugusto000.bankingsystem.application.dto.MessageResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.application.exception.ResourceNotFoundException;
-import io.gitlab.pedroaugusto000.bankingsystem.application.util.HashUtils;
+import io.gitlab.pedroaugusto000.bankingsystem.common.util.HashUtils;
 import io.gitlab.pedroaugusto000.bankingsystem.user.dto.UserChangeEmailDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.user.exception.ChangeEmailBlockedException;
 import io.gitlab.pedroaugusto000.bankingsystem.user.exception.EmailAlreadyInUseException;
@@ -83,8 +83,8 @@ public class UserServiceChangeEmailRequestTest extends UserServiceTestBase{
             String code = codeCaptor.getValue();
 
             // expected / actual
-            assertEquals(NEW_EMAIL, userState.getPendingEmailChange());
-            assertEquals(HashUtils.generateTokenHash(code), userState.getChangeEmailVerificationCodeHash());
+            assertEquals(NEW_EMAIL, userState.getEmailChangePendingEmail());
+            assertEquals(HashUtils.generateTokenHash(code), userState.getEmailChangeCodeHash());
         }
 
         @Test
@@ -94,7 +94,7 @@ public class UserServiceChangeEmailRequestTest extends UserServiceTestBase{
             userService.changeEmail(new UserChangeEmailDTO(RAW_PASSWORD, NEW_EMAIL), userId);
 
             // Assert
-            assertThat(userState.getChangeEmailVerificationCodeExpiresAt())
+            assertThat(userState.getEmailChangeCodeExpiresAt())
                     .isEqualTo(clock.instant().plus(15, ChronoUnit.MINUTES));
         }
 
@@ -191,7 +191,7 @@ public class UserServiceChangeEmailRequestTest extends UserServiceTestBase{
                     changeEmailTo(NEW_EMAIL))
                     .isExactlyInstanceOf(InvalidCurrentPasswordException.class);
 
-            assertThat(userState.getChangeEmailRequestAttempts()).isEqualTo(1);
+            assertThat(userState.getEmailRequestLimiterAttempts()).isEqualTo(1);
         }
 
         @Test
@@ -208,8 +208,8 @@ public class UserServiceChangeEmailRequestTest extends UserServiceTestBase{
 
             // Assert
             assertThat(user.getEmail()).isEqualTo(EMAIL);
-            assertThat(userState.getPendingEmailChange()).isNull();
-            assertThat(userState.getChangeEmailVerificationCodeHash()).isNull();
+            assertThat(userState.getEmailChangePendingEmail()).isNull();
+            assertThat(userState.getEmailChangeCodeHash()).isNull();
             verifyNoInteractions(notificationService);
         }
 
@@ -241,9 +241,9 @@ public class UserServiceChangeEmailRequestTest extends UserServiceTestBase{
                     .isExactlyInstanceOf(EmailAlreadyInUseException.class);
 
             assertThat(user.getEmail()).isEqualTo(EMAIL);
-            assertThat(userState.getPendingEmailChange()).isNull();
-            assertThat(userState.getChangeEmailVerificationCodeHash()).isNull();
-            assertThat(userState.getChangeEmailVerificationCodeExpiresAt()).isNull();
+            assertThat(userState.getEmailChangePendingEmail()).isNull();
+            assertThat(userState.getEmailChangeCodeHash()).isNull();
+            assertThat(userState.getEmailChangeCodeExpiresAt()).isNull();
             verifyNoInteractions(notificationService);
         }
 

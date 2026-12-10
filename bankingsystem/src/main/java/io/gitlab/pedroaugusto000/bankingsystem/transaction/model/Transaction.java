@@ -35,12 +35,12 @@ public class Transaction {
 
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.NAMED_ENUM)
-    @Column(name = "transaction_type", nullable = false)
+    @Column(name = "type", nullable = false)
     private TransactionType type;
 
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.NAMED_ENUM)
-    @Column(name = "transaction_status", nullable = false)
+    @Column(name = "status", nullable = false)
     private TransactionStatus status;
 
     @Column(length = 255)
