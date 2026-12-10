@@ -31,21 +31,14 @@ client must authenticate again afterwards:
 
 **Request Body:**
 
-<table style="width:96%;">
-<colgroup>
-<col style="width: 96%" />
-</colgroup>
-<tbody>
-<tr>
-<td><p>{</p>
-<p><strong>"cpf": "12345678901",</strong></p>
-<p><strong>"name":</strong> <strong>"John Doe",</strong></p>
-<p><strong>"email": "johndoe@example.com",</strong></p>
-<p><strong>"password": "SecurePassword123@"</strong></p>
-<p>}</p></td>
-</tr>
-</tbody>
-</table>
+```json
+{
+  "cpf": "12345678901"
+  "name": "John Doe"
+  "email": "johndoe@example.com"
+  "password": "SecurePassword123@"
+}
+```
 
 **Fields validation:**
 
@@ -232,120 +225,57 @@ distinction is internal only.
 | USER_ALREADY_ACTIVE | The user status is ‘ACTIVE’. | Nothing happens. | 400 + generic response |
 | USER_INACTIVE | The user status is ‘INACTIVE’. | Nothing happens. Activation is not a reactivation flow. | 400 + generic response |
 
-**3. …**
+## 3. Resend Activation Code:
 
-**POST /api/users/activation**
+**POST /api/users/activation/resend**
 
 **Auth:** Public
 
 **Request Body:**
 
-<table style="width:96%;">
-<colgroup>
-<col style="width: 96%" />
-</colgroup>
-<tbody>
-<tr>
-<td><p>{</p>
-<p><strong>"email": "johndoe@email.com",</strong></p>
-<p><strong>"code":</strong> <strong>"123456"</strong></p>
-<p>}</p></td>
-</tr>
-</tbody>
-</table>
+```json
+{
+  "email": "johndoe@example.com"
+}
+```
 
 **Fields validation:**
 
 - **email:**
-
   - is required.
-
   - must be a valid email format.
-
-- **code:**
-
-  - is required.
-
-  - must contain exactly 6 numeric digits.
 
 **Behavior:**
 
-- The user is looked up by 'email' and must have status
-  'PENDING_VERIFICATION'.
+- The user is looked up by `email` and must have status `PENDING_VERIFICATION`.
+- A resend is only allowed after the 60-second cooldown, counted from the issuance of the last activation code (see "1. User Registration").
+- On success (all conditions met):
+  - A new 6-digit activation code (stored hashed) is generated and sent to the user's email.
+  - The previous activation code is invalidated.
+  - The new code expires after 15 minutes.
+  - The failed attempt counter is reset (see "2. Account Activation").
+  - The 60-second cooldown restarts.
+- If any condition is not met, no code is generated and no email is sent.
+- `tokenVersion` is not incremented, since no token was issued before activation.
 
-- The provided 'code' is compared against the stored hash.
+**Response Body 202 Accepted:**
 
-- The code must not be expired (15 minutes after being issued, see "1.
-  User Registration").
+```json
+{
+  "message": "If the account is pending activation you'll receive an email with a new code."
+}
+```
 
-- On success:
-
-  - The user status changes from 'PENDING_VERIFICATION' to 'ACTIVE'.
-
-  - The activation code is invalidated (single use).
-
-  - 'tokenVersion is not incremented, since no token was issued before
-    activation.
-
-- On failure, no change is made to the user, except for the attempt
-  counter (see below).
-
-  - Attempt limit: after N consecutive wrong codes (suggestion: 5), the
-    current code is invalidated and the user must request a new one
-    (subject to the 60-second cooldown).
-
-**Response Body 200 Ok:**
-
-<table style="width:96%;">
-<colgroup>
-<col style="width: 96%" />
-</colgroup>
-<tbody>
-<tr>
-<td><p>{</p>
-<p><strong>"message":</strong> <strong>"Account activated
-successfully."</strong></p>
-<p>}</p></td>
-</tr>
-</tbody>
-</table>
-
-**Response Body 400 Bad Request (any failure to validate the code):**
-
-<table style="width:96%;">
-<colgroup>
-<col style="width: 96%" />
-</colgroup>
-<tbody>
-<tr>
-<td><p>{</p>
-<p>"title": "Invalid activation code.",</p>
-<p>"status": 400,</p>
-<p>"detail": "The activation code is invalid or expired.",</p>
-<p>"instance": "/users/activation",</p>
-<p>"timestamp": "2026-06-30T14:32:10Z",</p>
-<p>"code": "INVALID_ACTIVATION_CODE"</p>
-<p>}</p></td>
-</tr>
-</tbody>
-</table>
-
-**Note:** To avoid user enumeration (same rationale as the registration
-endpoint), the response is identical for every failure case below:
-unknown email, wrong code, expired code, or account not pending. The
-distinction is internal only.
+**Note:** To avoid user enumeration (same rationale as the registration and activation endpoints), 202 is the only successful response and is also returned when the resend is not possible, including when the cooldown is active. This is intentional. The distinction between cases is internal only.
 
 **Internal Business Rules (not exposed in the response):**
 
-|  |  |  |  |
-|----|----|----|----|
 | **Code** | **When It Occurs** | **Behavior** | **What the user receives** |
-| NOT_FOUND | No user exists with the provided email. | Nothing happens. | 400 + generic response |
-| INVALID_CODE | The code does not match the stored hash. | Failed attempt counter is incremented. | 400 + generic response |
-| CODE_EXPIRED | The code was issued more than 15 minutes ago. | No status change. User must request a new code. | 400 + generic response |
-| ATTEMPTS_EXCEEDED | Maximum number of failed attempts reached. | Current code is invalidated. User must request a new one. | 429 + message for the exceeded attempts |
-| USER_ALREADY_ACTIVE | The user status is ‘ACTIVE’. | Nothing happens. | 400 + generic response |
-| USER_INACTIVE | The user status is ‘INACTIVE’. | Nothing happens. Activation is not a reactivation flow. | 400 + generic response |
+|----|----|----|----|
+| NOT_FOUND | No user exists with the provided email. | Nothing happens. No email is sent. | 202 + generic response |
+| USER_ALREADY_ACTIVE | The user status is `ACTIVE`. | Nothing happens. No email is sent. | 202 + generic response |
+| USER_INACTIVE | The user status is `INACTIVE`. | Nothing happens. Activation is not a reactivation flow. | 202 + generic response |
+| COOLDOWN_ACTIVE | The last code was issued less than 60 seconds ago. | Nothing happens. The current code remains valid and the cooldown is not extended. | 202 + generic response |
 
 **4. Get Current User Profile:**
 
