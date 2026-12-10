@@ -32,6 +32,10 @@ CREATE TABLE user_security_state (
     verification_code_expires_at TIMESTAMPTZ,
     verification_resend_available_at TIMESTAMPTZ,
 
+    -- Activation account
+    failed_activation_account_attempts INTEGER NOT NULL DEFAULT 0,
+    activation_account_blocked_until TIMESTAMPTZ,
+
     -- User change email
     change_email_verification_code_hash VARCHAR(100),
     pending_email_change VARCHAR(100),
@@ -137,8 +141,6 @@ CREATE TABLE transactions (
     CONSTRAINT chk_transaction_amount
         CHECK (amount > 0)
 );
-
-CONSTRAINT
 
 CREATE UNIQUE INDEX uq_account_user_type_active
 ON account (user_id, account_type)
