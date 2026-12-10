@@ -29,7 +29,7 @@ public class User {
     @Column(length = 100, nullable = false, unique = true)
     private String email;
 
-    @Column(name = "password", length = 100, nullable = false)
+    @Column(name = "password_hash", length = 100, nullable = false)
     private String passwordHash;
 
     @Enumerated(EnumType.STRING)
@@ -134,5 +134,10 @@ public class User {
         }
         this.passwordHash = newPasswordHash;
         invalidateSessions();
+    }
+
+    // Assert if the user can receive activation token
+    public boolean canResendActivationCode() {
+        return this.status == Status.PENDING_VERIFICATION;
     }
 }

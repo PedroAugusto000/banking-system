@@ -7,4 +7,5 @@ public interface NotificationService {
     void sendCodeEmailChange(String recipient, String changeCode);
     void sendAccountCodeClosure(String recipient, String codeClosure);
     void sendEmailChangeAlert(String recipient);
+    void resendActivationCode(String recipient, String resendActivationCode);
 }

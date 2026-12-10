@@ -1,6 +1,7 @@
 package io.gitlab.pedroaugusto000.bankingsystem.account.model;
 
 import io.gitlab.pedroaugusto000.bankingsystem.account.exception.ClosureAccountBlockedException;
+import io.gitlab.pedroaugusto000.bankingsystem.common.model.AttemptLimiter;
 import jakarta.persistence.*;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
@@ -10,7 +11,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-@Table(name = "account_security_state")
+@Table(name = "account_security_states")
 @EntityListeners(AuditingEntityListener.class)
 public class AccountSecurityState {
 
@@ -23,20 +24,21 @@ public class AccountSecurityState {
     @JoinColumn(name = "account_id")
     private Account account;
 
-    @Column(name = "code_hash_closure_request", length = 100)
-    private String codeHashClosureRequest;
+    @Column(name = "closure_code_hash", length = 100)
+    private String closureCodeHash;
 
-    @Column(name = "code_closure_request_expires_at")
-    private Instant codeClosureRequestExpiresAt;
+    @Column(name = "closure_code_expires_at")
+    private Instant closureCodeExpiresAt;
 
-    @Column(name = "closure_confirm_attempts")
-    private int closureConfirmAttempts = 0;
+    @Embedded
+    @AttributeOverride(name = "attempts", column = @Column(name = "closure_request_failed_attempts"))
+    @AttributeOverride(name = "blockedUntil", column = @Column(name = "closure_request_blocked_until"))
+    private AttemptLimiter closureRequestLimiter = new AttemptLimiter();
 
-    @Column(name = "closure_request_blocked_until")
-    private Instant closureRequestBlockedUntil;
-
-    @Column(name = "closure_confirm_blocked_until")
-    private Instant closureConfirmBlockedUntil;
+    @Embedded
+    @AttributeOverride(name = "attempts", column = @Column(name = "closure_confirm_failed_attempts"))
+    @AttributeOverride(name = "blockedUntil", column = @Column(name = "closure_confirm_blocked_until"))
+    private AttemptLimiter closureConfirmLimiter = new AttemptLimiter();
 
     @CreatedDate
     @Column(name = "created_at")
@@ -50,61 +52,55 @@ public class AccountSecurityState {
     }
 
     // Getters
-    public String getCodeHashClosureRequest() {
-        return codeHashClosureRequest;
+    public String getClosureCodeHash() {
+        return closureCodeHash;
     }
 
-    public Instant getCodeClosureRequestExpiresAt() {
-        return codeClosureRequestExpiresAt;
+    public Instant getClosureCodeExpiresAt() {
+        return closureCodeExpiresAt;
     }
 
     // Domain Methods
     // === Closure Request ===
-    private static final Duration CODE_CLOSURE_EXPIRES_AT_MINUTES = Duration.ofMinutes(5);
-
+    private static final Duration CLOSURE_CODE_TTL = Duration.ofMinutes(5);
     private static final int CLOSURE_CONFIRM_MAX_ATTEMPTS = 5;
     private static final Duration CLOSURE_CONFIRM_LOCKOUT = Duration.ofMinutes(3);
     private static final Duration CLOSURE_REQUEST_COOLDOWN = Duration.ofMinutes(2);
 
     public void startClosureRequest(String codeHash, Instant now) {
-        this.codeHashClosureRequest = codeHash;
-        this.codeClosureRequestExpiresAt = now.plus(CODE_CLOSURE_EXPIRES_AT_MINUTES);
-        this.closureConfirmAttempts = 0;
+        this.closureCodeHash = codeHash;
+        this.closureCodeExpiresAt = now.plus(CLOSURE_CODE_TTL);
+        closureConfirmLimiter.resetAttempts();
     }
 
     public void assertClosureRequestNotBlock(Instant now) {
-        if(closureRequestBlockedUntil != null && now.isBefore(closureRequestBlockedUntil)) {
-            throw new ClosureAccountBlockedException(closureRequestBlockedUntil);
+        if (closureRequestLimiter.isBlocked(now)) {
+            throw new ClosureAccountBlockedException(closureRequestLimiter.getBlockedUntil());
         }
     }
 
     public void assertClosureConfirmNotBlock(Instant now) {
-        if(closureConfirmBlockedUntil != null && now.isBefore(closureConfirmBlockedUntil)) {
-            throw new ClosureAccountBlockedException(closureConfirmBlockedUntil);
+        if (closureConfirmLimiter.isBlocked(now)) {
+            throw new ClosureAccountBlockedException(closureConfirmLimiter.getBlockedUntil());
         }
     }
 
     public void registerClosureConfirmFailure(Instant now) {
-        this.closureConfirmAttempts++;
-        if(closureConfirmAttempts >= CLOSURE_CONFIRM_MAX_ATTEMPTS) {
-            closureConfirmBlockedUntil = now.plus(CLOSURE_CONFIRM_LOCKOUT);
-            closureConfirmAttempts = 0;
-        }
+        closureConfirmLimiter.registerFailure(now, CLOSURE_CONFIRM_MAX_ATTEMPTS, CLOSURE_CONFIRM_LOCKOUT);
     }
 
     public void closureRequestCooldown(Instant now) {
-        this.closureRequestBlockedUntil = now.plus(CLOSURE_REQUEST_COOLDOWN);
+        closureRequestLimiter.blockUntil(now.plus(CLOSURE_REQUEST_COOLDOWN));
     }
 
     public void clearClosureCode() {
-        this.codeHashClosureRequest = null;
-        this.codeClosureRequestExpiresAt = null;
+        this.closureCodeHash = null;
+        this.closureCodeExpiresAt = null;
     }
 
     public void resetClosureRequest() {
         clearClosureCode();
-        this.closureConfirmAttempts = 0;
-        this.closureRequestBlockedUntil = null;
-        this.closureConfirmBlockedUntil = null;
+        closureRequestLimiter.reset();
+        closureConfirmLimiter.reset();
     }
 }

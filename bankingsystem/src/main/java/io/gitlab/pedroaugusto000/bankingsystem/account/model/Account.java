@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Entity
+@Table(name = "accounts")
 @EntityListeners(AuditingEntityListener.class)
 public class Account {
 
@@ -32,7 +33,7 @@ public class Account {
 
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.NAMED_ENUM)
-    @Column(name = "account_type", nullable = false)
+    @Column(name = "type", nullable = false)
     private AccountType accountType;
 
     @Column(precision = 19, scale = 2, nullable = false)
@@ -40,7 +41,7 @@ public class Account {
 
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.NAMED_ENUM)
-    @Column(nullable = false)
+    @Column(name = "status", nullable = false)
     private AccountStatus status;
 
     @Version
