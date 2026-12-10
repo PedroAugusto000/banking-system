@@ -42,7 +42,7 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                     .authorizeHttpRequests(auth -> auth
                             .requestMatchers("/api/auth/login", "/api/auth/refresh").permitAll()
-                            .requestMatchers("/api/users").permitAll()
+                            .requestMatchers("/api/users", "/api/users/activation").permitAll()
                             .requestMatchers("/h2-console/**").permitAll()
                             .requestMatchers("/error").permitAll()
                             .anyRequest().authenticated())

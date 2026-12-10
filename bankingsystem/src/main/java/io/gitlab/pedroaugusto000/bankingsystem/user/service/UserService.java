@@ -11,6 +11,7 @@ import io.gitlab.pedroaugusto000.bankingsystem.user.dto.*;
 import io.gitlab.pedroaugusto000.bankingsystem.user.exception.*;
 import io.gitlab.pedroaugusto000.bankingsystem.user.model.User;
 import io.gitlab.pedroaugusto000.bankingsystem.user.model.UserSecurityState;
+import io.gitlab.pedroaugusto000.bankingsystem.user.model.enums.Status;
 import io.gitlab.pedroaugusto000.bankingsystem.user.repository.SecurityStateRepository;
 import io.gitlab.pedroaugusto000.bankingsystem.user.repository.UserRepository;
 import org.jspecify.annotations.Nullable;
@@ -60,7 +61,7 @@ public class UserService {
     @Transactional
     public MessageResponseDTO create(UserRequestDTO userRequestDTO) {
 
-        if (userRepository.existsByEmail(userRequestDTO.email())) {
+        if (userRepository.existsByEmail(userRequestDTO.email().toLowerCase())) {
             notificationService.sendDuplicateRegistrationAlert(userRequestDTO.email());
             return GENERIC_RESPONSE;
         }
@@ -93,6 +94,44 @@ public class UserService {
         notificationService.sendActivationEmail(userRequestDTO.email(), code);
 
         return GENERIC_RESPONSE;
+    }
+
+    // Activate User Account
+    @Transactional(noRollbackFor = InvalidActivationCodeException.class)
+    public MessageResponseDTO activateUserAccount(UserActivateAccountDTO dto) {
+        Instant now = Instant.now(clock);
+
+        User user = userRepository.findByEmail(dto.email().toLowerCase()).orElseThrow(() -> new InvalidActivationCodeException());
+
+        if(user.getStatus() != Status.PENDING_VERIFICATION) {
+            throw new InvalidActivationCodeException();
+        }
+
+        UserSecurityState securityState = securityStateRepository.findById(user.getId()).orElseThrow(() -> new InvalidActivationCodeException());
+
+        securityState.assertActivationAccountNotBlocked(now);
+
+        Instant expiresAt = securityState.getVerificationCodeExpiresAt();
+        String storedHash = securityState.getVerificationCodeHash();
+
+        if (expiresAt == null || storedHash == null || now.isAfter(expiresAt)) {
+            throw new InvalidActivationCodeException();
+        }
+
+        String providedCodeInHash = HashUtils.generateTokenHash(dto.code());
+
+        if(storedHash == null || !MessageDigest.isEqual(
+                        providedCodeInHash.getBytes(StandardCharsets.UTF_8),
+                        storedHash.getBytes(StandardCharsets.UTF_8)
+                        )) {
+            securityState.registerActivationAccountFailure(now);
+            throw new InvalidActivationCodeException();
+        }
+
+        user.activate();
+        securityState.clearActivationUserAccount();
+
+        return new MessageResponseDTO("Account activated successfully.");
     }
 
     // Get current user profile

@@ -1,5 +1,6 @@
 package io.gitlab.pedroaugusto000.bankingsystem.user.model;
 
+import io.gitlab.pedroaugusto000.bankingsystem.user.exception.ActivationAccountCooldownException;
 import io.gitlab.pedroaugusto000.bankingsystem.user.exception.ChangeEmailBlockedException;
 import io.gitlab.pedroaugusto000.bankingsystem.user.exception.ChangeEmailConfirmBlockedException;
 import jakarta.persistence.*;
@@ -43,6 +44,13 @@ public class UserSecurityState {
 
     @Column(name = "verification_resend_available_at")
     private Instant verificationResendAvailableAt;
+
+    // Activation Account
+    @Column(name = "failed_activation_account_attempts", nullable = false)
+    private int failedActivationAccountAttempts = 0;
+
+    @Column(name = "activation_account_blocked_until")
+    private Instant activationAccountBlockedUntil;
 
     // User change email
     @Column(name = "change_email_verification_code_hash", length = 100)
@@ -156,6 +164,7 @@ public class UserSecurityState {
         this.verificationCodeHash = codeHash;
         this.verificationCodeExpiresAt = now.plus(VERIFICATION_CODE_EXPIRES_IN);
         this.verificationResendAvailableAt = now.plus(VERIFICATION_CODE_RESEND_COOLDOWN);
+        this.failedActivationAccountAttempts = 0;
     }
 
     // === Change Email ===
@@ -214,5 +223,31 @@ public class UserSecurityState {
         this.changeEmailVerificationCodeExpiresAt = null;
         this.changeEmailConfirmAttempts = 0;
         this.changeEmailConfirmBlockedUntil = null;
+    }
+
+    // === Activation User Account ===
+    private static final int ACTIVATION_ACCOUNT_MAX_ATTEMPTS = 5;
+    private static final Duration ACTIVATION_ACCOUNT_COOLDOWN = Duration.ofSeconds(60);
+
+    public void registerActivationAccountFailure(Instant now) {
+        this.failedActivationAccountAttempts++;
+        if(failedActivationAccountAttempts >= ACTIVATION_ACCOUNT_MAX_ATTEMPTS) {
+            this.activationAccountBlockedUntil = now.plus(ACTIVATION_ACCOUNT_COOLDOWN);
+            this.verificationCodeHash = null;
+            this.failedActivationAccountAttempts = 0;
+        }
+    }
+
+    public void assertActivationAccountNotBlocked(Instant now) {
+        if (activationAccountBlockedUntil != null && now.isBefore(activationAccountBlockedUntil)) {
+            throw new ActivationAccountCooldownException();
+        }
+    }
+
+    public void clearActivationUserAccount() {
+        this.failedActivationAccountAttempts = 0;
+        this.activationAccountBlockedUntil = null;
+        this.verificationCodeHash = null;
+        this.verificationCodeExpiresAt = null;
     }
 }

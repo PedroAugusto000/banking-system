@@ -1,46 +1,12 @@
-  ## O que falta para fechar a v0.01
+=== v0.01 ===
+1. Resend activation code (POST /api/users/resend-activation), com resposta genérica 202 e cooldown de 60s
+2. Resend code for account closure (invalidar o código antigo ao gerar um novo)
+3. Improve columns for both SecurityState (names, methods...)
 
-  │ Important
-  │ Item principal citado por você:
+1. Integration tests com Testcontainers
+   - AuthService, AccountService, TransactionService
+   - AuthController, AccountController, TransactionController
+   - Entities: Account, AccountSecurityState, Transaction
+2. Unit tests for security (JwtAuthFilter...)
 
-  • Verificação de conta após cadastro — O banco já tem as colunas verification_code_hash, verification_code_expires_at e verification_resend_available_at em user_security_state, e o método NotificationService.sendActivationEmail já existe. Falta implementar o endpoint e a lógica de validação no UserService, que vai ser bem parecida com o que já existe para o email-change.
-
-  Outros itens menores a considerar para 0.01:
-
-  • O depósito (POST /transactions/deposit) não exige autenticação — qualquer um pode depositar em qualquer conta. A doc confirma que é intencional (simula um caixa ou depósito externo), mas vale deixar explícito em um
-  comentário no código.
-  • ⚠ O schema.sql tem uma linha solta CONSTRAINT (linha 141) antes do CREATE UNIQUE INDEX que causa erro de SQL no PostgreSQL — precisa ser removida.
-  • O docx menciona Spring Boot 3.2.5, mas o pom.xml já está em 4.1.1 — a documentação está desatualizada nesse ponto.
-  • O token de acesso expira em 15 min (900s) e o refresh em 7 dias (604800s), conforme application.properties.
-  ──────
-  ## Sugestões para a v0.02
-
-  │ Note
-  │ Baseado no que já existe e no que naturalmente evolui de um sistema bancário, aqui estão focos possíveis:
-
-  ### 🔒 Segurança & Resiliência
-
-  • Rate limiting global (ex: via Spring bucket4j ou filtro custom) — atualmente só há rate limiting por operação pontual, não por IP/usuário global
-  • Reenvio de código de verificação (POST /api/users/resend-verification) — o campo verification_resend_available_at já existe no banco, falta o endpoint
-  • Reenvio do código de account closure — cooldown já existe, mas não há endpoint de reenvio explícito
-  • Refresh token rotation — atualmente o refresh retorna um novo par de tokens, mas o antigo ainda é válido enquanto não expirar (invalidação pelo tokenVersion já resolve no logout, mas considerar rotation policy)
-
-  ### 🧪 Qualidade & Cobertura
-
-  • Testes de integração para AccountService e TransactionService (atualmente só há testes para UserService e UserController)
-  • Testes para AuthService (login, lock, refresh, logout)
-  • Testes para o JwtAuthFilter
-
-  ### 📊 Funcionalidades de Produto
-
-  • Paginação no extrato com filtro por tipo de transação (transactionType) — fácil de adicionar via nova Specification
-  • Histórico de acesso / audit log — registrar logins bem-sucedidos com IP e timestamp
-  • Reativação de conta — hoje deactivateUser apenas seta status INACTIVE, não há caminho de volta
-  • Notificação de transação por e-mail — avisar usuário a cada depósito/saque/transferência recebida
-
-  ### 🏗 Arquitetura
-
-  • Flyway ou Liquibase para versionamento do schema em vez de schema.sql manual
-  • OpenAPI/Swagger (springdoc-openapi) para documentação automática da API
-  • Profiles de configuração separados (application-prod.yml) para não expor credenciais do dev
-  • Health check (/actuator/health) via Spring Actuator
+=== v0.02 ===
