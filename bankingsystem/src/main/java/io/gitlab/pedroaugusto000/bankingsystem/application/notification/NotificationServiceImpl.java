@@ -139,4 +139,31 @@ public class NotificationServiceImpl implements NotificationService {
                 body
         );
     }
+
+    @Override
+    public void resendActivationCode(String recipient, String resendActivationCode) {
+        String body = """
+            Hello,
+
+            We received a request to resend your account activation code.
+
+            To activate your account, please use the following activation token:
+
+            %s
+
+            This token can only be used to activate your account and may expire
+            after a limited period of time.
+
+            If you did not request this code, please ignore this email.
+
+            Regards,
+            Support Team
+            """.formatted(resendActivationCode);
+
+        emailService.sendEmail(
+                recipient,
+                "Account Activation Code",
+                body
+        );
+    }
 }

@@ -32,6 +32,11 @@ public class UserController {
         return ResponseEntity.ok(userService.activateUserAccount(dto));
     }
 
+    @PostMapping("/activation/resend")
+    public ResponseEntity<MessageResponseDTO> resendActivateCode(@RequestBody @Valid EmailRequestDTO request) {
+        return ResponseEntity.accepted().body(userService.resendActivateCode(request));
+    }
+
     @GetMapping("/me")
     public ResponseEntity<UserResponseDTO> getCurrentUserProfile(@AuthenticationPrincipal CustomUserDetails userDetails) {
         UserResponseDTO getUser = userService.getCurrentUserProfile(userDetails.getId());
