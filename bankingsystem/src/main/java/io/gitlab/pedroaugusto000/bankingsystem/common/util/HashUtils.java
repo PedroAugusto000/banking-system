@@ -1,4 +1,4 @@
-package io.gitlab.pedroaugusto000.bankingsystem.application.util;
+package io.gitlab.pedroaugusto000.bankingsystem.common.util;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;

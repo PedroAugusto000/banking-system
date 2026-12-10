@@ -2,6 +2,7 @@ package io.gitlab.pedroaugusto000.bankingsystem.auth.service;
 
 import com.auth0.jwt.exceptions.JWTVerificationException;
 import com.auth0.jwt.interfaces.DecodedJWT;
+import io.gitlab.pedroaugusto000.bankingsystem.application.config.ClockConfig;
 import io.gitlab.pedroaugusto000.bankingsystem.auth.dto.LoginRequestDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.auth.dto.LoginResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.auth.dto.RefreshRequestDTO;
@@ -22,6 +23,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
@@ -34,6 +36,7 @@ public class AuthService {
     private final SecurityStateRepository securityStateRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final Clock clock;
 
     private static final Logger log = LoggerFactory.getLogger(AuthService.class);
 
@@ -41,16 +44,19 @@ public class AuthService {
             UserRepository userRepository,
             SecurityStateRepository securityStateRepository,
             PasswordEncoder passwordEncoder,
-            JwtService jwtService
+            JwtService jwtService, Clock clock
     ) {
         this.userRepository = userRepository;
         this.securityStateRepository = securityStateRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.clock = clock;
     }
 
     @Transactional(noRollbackFor = {InvalidCredentialsException.class, UserLockedException.class})
     public LoginResponseDTO login(LoginRequestDTO dto) {
+        Instant now = Instant.now(clock);
+
         // 1. Look up user by CPF
         User user = userRepository.findByCpf(dto.cpf()).orElse(null);
 
@@ -64,8 +70,8 @@ public class AuthService {
                 .orElseGet(() -> securityStateRepository.save(new UserSecurityState(user)));
 
         // 3. Check if account is currently locked
-        if (securityState.isLocked()) {
-            long remainingSeconds = Duration.between(Instant.now(), securityState.getLockedUntil()).getSeconds();
+        if (securityState.isLocked(now)) {
+            long remainingSeconds = Duration.between(now, securityState.getLockedUntil()).getSeconds();
             if (remainingSeconds < 1) {
                 remainingSeconds = 1;
             }
@@ -74,7 +80,7 @@ public class AuthService {
         }
 
         // Auto-unlock if lock period has elapsed
-        if (securityState.hasExpiredLock()) {
+        if (securityState.hasExpiredLock(now)) {
             securityState.resetFailedAttempts();
         }
 
@@ -89,7 +95,7 @@ public class AuthService {
             // Lock policy: 5 consecutive failed attempts -> locked for 15 minutes
             if (securityState.getFailedLoginAttempts() >= 5) {
                 long lockMinutes = 15;
-                Instant lockedUntil = Instant.now().plus(Duration.ofMinutes(lockMinutes));
+                Instant lockedUntil = now.plus(Duration.ofMinutes(lockMinutes));
                 securityState.lockUntil(lockedUntil);
                 securityStateRepository.save(securityState);
 

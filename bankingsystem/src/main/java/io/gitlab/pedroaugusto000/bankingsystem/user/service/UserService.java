@@ -111,8 +111,8 @@ public class UserService {
 
         securityState.assertActivationAccountNotBlocked(now);
 
-        Instant expiresAt = securityState.getVerificationCodeExpiresAt();
-        String storedHash = securityState.getVerificationCodeHash();
+        Instant expiresAt = securityState.getActivationCodeExpiresAt();
+        String storedHash = securityState.getActivationCodeHash();
 
         if (expiresAt == null || storedHash == null || now.isAfter(expiresAt)) {
             throw new InvalidActivationCodeException();
@@ -225,7 +225,7 @@ public class UserService {
 
         userSecurityState.assertChangeEmailConfirmNotBlocked(now);
 
-        Instant expiresAt = userSecurityState.getChangeEmailVerificationCodeExpiresAt();
+        Instant expiresAt = userSecurityState.getEmailChangeCodeExpiresAt();
 
         if (!userSecurityState.hasPendingEmailChange()) {
             throw new NoPendingEmailChangeException();
@@ -237,7 +237,7 @@ public class UserService {
 
         String confirmCode = HashUtils.generateTokenHash(requestDTO.code());
 
-        String storedHash = userSecurityState.getChangeEmailVerificationCodeHash();
+        String storedHash = userSecurityState.getEmailChangeCodeHash();
 
         if(storedHash == null || !MessageDigest.isEqual(
                 confirmCode.getBytes(StandardCharsets.UTF_8),
@@ -247,7 +247,7 @@ public class UserService {
             throw new InvalidCodeEmailChangeException();
         }
 
-        String pendingEmail = userSecurityState.getPendingEmailChange();
+        String pendingEmail = userSecurityState.getEmailChangePendingEmail();
 
         if(userRepository.existsByEmail(pendingEmail)) {
             throw new EmailAlreadyInUseException();

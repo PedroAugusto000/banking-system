@@ -5,31 +5,11 @@ import io.gitlab.pedroaugusto000.bankingsystem.user.exception.ChangeEmailConfirm
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Duration;
 import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.*;
-
-/*
-1. incrementFailedAttempts
-2. resetFailedAttempts
-3. lockUntil
-4. isLocked
-5. hasExpiredLock
-6. hasPendingEmailChange
-
-7. startActivationVerification
-
-8. assertChangeEmailNotBlocked
-9. registerChangeEmailRequestFailure
-10. registerChangeEmailRequestSuccess
-11. startEmailChange
-12. assertChangeEmailConfirmNotBlocked
-13. registerChangeEmailConfirmFailure
-14. clearPendingEmailChange
-*/
 
 class UserSecurityStateTest {
 
@@ -49,8 +29,8 @@ class UserSecurityStateTest {
         @Test
         void shouldSetCodeHashAndExpiration() {
             state.startActivationVerification("hash", NOW);
-            assertThat(state.getVerificationCodeHash()).isEqualTo("hash");
-            assertThat(state.getVerificationCodeExpiresAt())
+            assertThat(state.getActivationCodeHash()).isEqualTo("hash");
+            assertThat(state.getActivationCodeExpiresAt())
                     .isEqualTo(NOW.plus(Duration.ofMinutes(15)));
         }
     }
@@ -70,8 +50,8 @@ class UserSecurityStateTest {
                 state.registerChangeEmailRequestFailure(NOW);
             }
 
-            assertThat(state.getChangeEmailBlockedUntil()).isEqualTo(NOW.plus(Duration.ofMinutes(5)));
-            assertThat(state.getChangeEmailRequestAttempts()).isZero();
+            assertThat(state.getActivationCodeHash()).isEqualTo(NOW.plus(Duration.ofMinutes(5)));
+            assertThat(state.getEmailRequestLimiterAttempts()).isZero();
             assertThatThrownBy(() -> state.assertChangeEmailNotBlocked(NOW))
                     .isInstanceOf(ChangeEmailBlockedException.class);
         }
@@ -93,7 +73,7 @@ class UserSecurityStateTest {
 
             state.registerChangeEmailRequestSuccess(NOW);
 
-            assertThat(state.getChangeEmailRequestAttempts()).isZero();
+            assertThat(state.getEmailRequestLimiterAttempts()).isZero();
 
             assertThatThrownBy(() -> state.assertChangeEmailNotBlocked(NOW.plusSeconds(60)))
                     .isInstanceOf(ChangeEmailBlockedException.class);
@@ -112,7 +92,7 @@ class UserSecurityStateTest {
                 state.registerChangeEmailConfirmFailure(NOW);
             }
 
-            assertThat(state.getChangeEmailConfirmAttempts()).isZero();
+            assertThat(state.getEmailConfirmLimiterAttempts()).isZero();
             assertThatThrownBy(() -> state.assertChangeEmailConfirmNotBlocked(NOW))
                     .isInstanceOf(ChangeEmailConfirmBlockedException.class);
         }
@@ -138,10 +118,10 @@ class UserSecurityStateTest {
 
             state.startEmailChange("novo@email.com", "codeHash", expires);
 
-            assertThat(state.getPendingEmailChange()).isEqualTo("novo@email.com");
-            assertThat(state.getChangeEmailVerificationCodeHash()).isEqualTo("codeHash");
-            assertThat(state.getChangeEmailVerificationCodeExpiresAt()).isEqualTo(expires);
-            assertThat(state.getChangeEmailConfirmAttempts()).isZero();
+            assertThat(state.getEmailChangePendingEmail()).isEqualTo("novo@email.com");
+            assertThat(state.getEmailChangeCodeHash()).isEqualTo("codeHash");
+            assertThat(state.getEmailChangeCodeExpiresAt()).isEqualTo(expires);
+            assertThat(state.getEmailConfirmLimiterAttempts()).isZero();
             assertThat(state.hasPendingEmailChange()).isTrue();
         }
 
@@ -157,8 +137,8 @@ class UserSecurityStateTest {
             state.clearPendingEmailChange();
 
             assertThat(state.hasPendingEmailChange()).isFalse();
-            assertThat(state.getPendingEmailChange()).isNull();
-            assertThat(state.getChangeEmailVerificationCodeHash()).isNull();
+            assertThat(state.getEmailChangePendingEmail()).isNull();
+            assertThat(state.getEmailChangeCodeHash()).isNull();
             assertThatCode(() -> state.assertChangeEmailConfirmNotBlocked(NOW))
                     .doesNotThrowAnyException();
         }
@@ -184,16 +164,16 @@ class UserSecurityStateTest {
         void isLocked_shouldBeTrueWhenLockInFuture() {
             state.lockUntil(Instant.now().plusSeconds(60));
 
-            assertThat(state.isLocked()).isTrue();
-            assertThat(state.hasExpiredLock()).isFalse();
+            assertThat(state.isLocked(NOW)).isTrue();
+            assertThat(state.hasExpiredLock(NOW)).isFalse();
         }
 
         @Test
         void hasExpiredLock_shouldBeTrueWhenLockInPast() {
             state.lockUntil(Instant.now().minusSeconds(60));
 
-            assertThat(state.isLocked()).isFalse();
-            assertThat(state.hasExpiredLock()).isTrue();
+            assertThat(state.isLocked(NOW)).isFalse();
+            assertThat(state.hasExpiredLock(NOW)).isTrue();
         }
     }
 }

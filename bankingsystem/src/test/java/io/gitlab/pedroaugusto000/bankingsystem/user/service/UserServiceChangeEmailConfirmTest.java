@@ -2,7 +2,7 @@ package io.gitlab.pedroaugusto000.bankingsystem.user.service;
 
 import io.gitlab.pedroaugusto000.bankingsystem.application.dto.MessageResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.application.exception.ResourceNotFoundException;
-import io.gitlab.pedroaugusto000.bankingsystem.application.util.HashUtils;
+import io.gitlab.pedroaugusto000.bankingsystem.common.util.HashUtils;
 import io.gitlab.pedroaugusto000.bankingsystem.user.dto.VerificationCodeEmailChangeDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.user.exception.*;
 import io.gitlab.pedroaugusto000.bankingsystem.user.model.User;
@@ -98,7 +98,7 @@ public class UserServiceChangeEmailConfirmTest extends UserServiceTestBase {
         void shouldClearPendingEmailChange() {
             userService.confirmChangeEmail(requestDTO, userId);
 
-            assertThat(state.getPendingEmailChange()).isNull();
+            assertThat(state.getEmailChangePendingEmail()).isNull();
         }
 
         @Test
@@ -194,7 +194,7 @@ public class UserServiceChangeEmailConfirmTest extends UserServiceTestBase {
                     .isExactlyInstanceOf(ExpiredCodeException.class)
                     .hasMessage("The confirmation code has expired. Request a new one.");
 
-            assertThat(state.getChangeEmailConfirmAttempts()).isZero();
+            assertThat(state.getEmailConfirmLimiterAttempts()).isZero();
         }
 
         @Test
@@ -232,7 +232,7 @@ public class UserServiceChangeEmailConfirmTest extends UserServiceTestBase {
                         .hasMessage("The confirmation code is invalid.");
 
                 assertAll(
-                        () -> assertThat(state.getChangeEmailConfirmAttempts()).isEqualTo(1),
+                        () -> assertThat(state.getEmailConfirmLimiterAttempts()).isEqualTo(1),
                         () -> assertThat(user.getEmail()).isNotEqualTo(PENDING_EMAIL)
                 );
 
