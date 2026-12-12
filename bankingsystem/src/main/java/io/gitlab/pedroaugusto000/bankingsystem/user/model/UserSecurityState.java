@@ -30,7 +30,7 @@ public class UserSecurityState {
     private static final int EMAIL_CONFIRM_MAX_ATTEMPTS = 5;
     private static final Duration EMAIL_CONFIRM_LOCKOUT = Duration.ofMinutes(5);
 
-    // ===== Identity =====
+    // ===== Entity =====
     @Id
     @Column(name = "user_id")
     private UUID userId;
