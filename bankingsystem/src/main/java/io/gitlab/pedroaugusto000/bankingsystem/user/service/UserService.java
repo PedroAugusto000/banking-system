@@ -39,7 +39,7 @@ public class UserService {
     private final SecurityStateRepository securityStateRepository;
     private final AccountRepository accountRepository;
 
-    private static final MessageResponseDTO GENERIC_RESPONSE = new MessageResponseDTO("If the register is possible you'll receive an email with instructions.");
+    public static final MessageResponseDTO GENERIC_RESPONSE = new MessageResponseDTO("If the register is possible you'll receive an email with instructions.");
 
     private static final long CHANGE_EMAIL_VERIFICATION_CODE_EXPIRES_IN_MINUTES = 15;
 
@@ -55,18 +55,19 @@ public class UserService {
         this.clock = clock;
     }
 
-    // Create user
+    // User Registration
     @Transactional
     public MessageResponseDTO create(UserRequestDTO userRequestDTO) {
+
         String email = userRequestDTO.email().toLowerCase(Locale.ROOT);
 
-        if (userRepository.existsByEmail(email)) {
-            notificationService.sendDuplicateRegistrationAlert(email);
+        if(notifyIfDuplicate(userRequestDTO, email)) {
             return GENERIC_RESPONSE;
         }
+
         Optional<User> existByCpf = userRepository.findByCpf(userRequestDTO.cpf());
 
-        if(existByCpf.isPresent()) {
+        if (existByCpf.isPresent()) {
             String emailCpf = existByCpf.get().getEmail();
             notificationService.sendDuplicateRegistrationAlert(emailCpf);
             return GENERIC_RESPONSE;
@@ -79,7 +80,7 @@ public class UserService {
                 passwordEncoder.encode(userRequestDTO.password())
         );
 
-        userRepository.save(user);
+        userRepository.saveAndFlush(user);
 
         String code = String.format("%06d", RANDOM.nextInt(1_000_000));
         String hashCode = HashUtils.generateTokenHash(code);
@@ -311,5 +312,23 @@ public class UserService {
 
     private User findUserOrElseThrow(UUID userId) {
         return userRepository.findById(userId).orElseThrow(this::userNotFound);
+    }
+
+    private boolean notifyIfDuplicate(UserRequestDTO dto, String email) {
+        if (userRepository.existsByEmail(email)) {
+            notificationService.sendDuplicateRegistrationAlert(email);
+            return true;
+        }
+
+        return userRepository.findByCpf(dto.cpf())
+                .map(existing -> {
+                    notificationService.sendDuplicateRegistrationAlert(existing.getEmail());
+                    return true;
+                }).orElse(false);
+    }
+
+    @Transactional(readOnly = true)
+    public void handleDuplicateRegistration(UserRequestDTO dto) {
+        notifyIfDuplicate(dto, dto.email().toLowerCase(Locale.ROOT));
     }
 }
