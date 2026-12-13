@@ -201,7 +201,7 @@ public class UserService {
         String newEmail = requestDTO.newEmail();
 
         User user = findUserOrElseThrow(userId);
-        UserSecurityState userSecurityState = securityStateRepository.findById(user.getId())
+        UserSecurityState userSecurityState = securityStateRepository.findByIdForUpdate(user.getId())
                 .orElseThrow(this::securityStateNotFound);
 
         userSecurityState.assertChangeEmailNotBlocked(now);
@@ -240,7 +240,7 @@ public class UserService {
         Instant now = Instant.now(clock);
 
         User user = findUserOrElseThrow(userId);
-        UserSecurityState userSecurityState = securityStateRepository.findById(userId)
+        UserSecurityState userSecurityState = securityStateRepository.findByIdForUpdate(userId)
                 .orElseThrow(this::securityStateNotFound);
 
         userSecurityState.assertChangeEmailConfirmNotBlocked(now);
