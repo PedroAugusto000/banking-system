@@ -26,6 +26,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -57,23 +58,24 @@ public class UserService {
     // Create user
     @Transactional
     public MessageResponseDTO create(UserRequestDTO userRequestDTO) {
+        String email = userRequestDTO.email().toLowerCase(Locale.ROOT);
 
-        if (userRepository.existsByEmail(userRequestDTO.email().toLowerCase())) {
-            notificationService.sendDuplicateRegistrationAlert(userRequestDTO.email());
+        if (userRepository.existsByEmail(email)) {
+            notificationService.sendDuplicateRegistrationAlert(email);
             return GENERIC_RESPONSE;
         }
         Optional<User> existByCpf = userRepository.findByCpf(userRequestDTO.cpf());
 
         if(existByCpf.isPresent()) {
-            String email = existByCpf.get().getEmail();
-            notificationService.sendDuplicateRegistrationAlert(email);
+            String emailCpf = existByCpf.get().getEmail();
+            notificationService.sendDuplicateRegistrationAlert(emailCpf);
             return GENERIC_RESPONSE;
         }
 
         User user = new User(
                 userRequestDTO.cpf(),
                 userRequestDTO.name(),
-                userRequestDTO.email(),
+                email,
                 passwordEncoder.encode(userRequestDTO.password())
         );
 
@@ -88,7 +90,7 @@ public class UserService {
 
         securityStateRepository.save(userSecurityState);
 
-        notificationService.sendActivationEmail(userRequestDTO.email(), code);
+        notificationService.sendActivationEmail(email, code);
 
         return GENERIC_RESPONSE;
     }
@@ -96,9 +98,11 @@ public class UserService {
     // Activate User Account
     @Transactional(noRollbackFor = InvalidActivationCodeException.class)
     public MessageResponseDTO activateUserAccount(UserActivateAccountDTO dto) {
+        String email = dto.email().toString();
+
         Instant now = Instant.now(clock);
 
-        User user = userRepository.findByEmail(dto.email().toLowerCase()).orElseThrow(() -> new InvalidActivationCodeException());
+        User user = userRepository.findByEmail(email).orElseThrow(() -> new InvalidActivationCodeException());
 
         if(user.getStatus() != Status.PENDING_VERIFICATION) {
             throw new InvalidActivationCodeException();
@@ -132,9 +136,6 @@ public class UserService {
     }
 
     // Resend Activate Code
-    // A resend is only allowed after the 60-second cooldown, counted from the issuance of the last activation code (see "1. User Registration").
-    // The failed attempt counter is reset (see "2. Account Activation").
-    // The 60-second cooldown restarts.
     @Transactional
     public MessageResponseDTO resendActivateCode(EmailRequestDTO requestDTO) {
         String email = requestDTO.email();
