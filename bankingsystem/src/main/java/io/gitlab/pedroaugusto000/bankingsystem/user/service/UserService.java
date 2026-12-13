@@ -138,7 +138,7 @@ public class UserService {
     // Resend Activate Code
     @Transactional
     public MessageResponseDTO resendActivateCode(EmailRequestDTO requestDTO) {
-        String email = requestDTO.email();
+        String email = requestDTO.email().toLowerCase();
         Instant now = Instant.now(clock);
 
         String generatedCode = String.format("%06d", RANDOM.nextInt(1_000_000));
