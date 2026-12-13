@@ -109,7 +109,7 @@ public class UserService {
             throw new InvalidActivationCodeException();
         }
 
-        UserSecurityState securityState = securityStateRepository.findById(user.getId()).orElseThrow(() -> new InvalidActivationCodeException());
+        UserSecurityState securityState = securityStateRepository.findByIdForUpdate(user.getId()).orElseThrow(() -> new InvalidActivationCodeException());
 
         securityState.assertActivationAccountNotBlocked(now);
 

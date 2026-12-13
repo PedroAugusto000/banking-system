@@ -16,4 +16,8 @@ public interface SecurityStateRepository extends JpaRepository<UserSecurityState
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from UserSecurityState s where s.user.email = :email")
     Optional<UserSecurityState> findByUserEmailForUpdate(@Param("email") String email);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT s FROM UserSecurityState s WHERE s.userId = :userId")
+    Optional<UserSecurityState> findByIdForUpdate(@Param("user_id") UUID userId);
 }
