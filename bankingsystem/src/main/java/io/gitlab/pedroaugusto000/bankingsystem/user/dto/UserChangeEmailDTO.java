@@ -12,4 +12,10 @@ public record UserChangeEmailDTO(
         @Email(message = "Email must be valid.")
         @Size(max = 100, message = "The email must be no longer than 100 characters")
         String newEmail
-) {}
+) {
+        public UserChangeEmailDTO {
+                if(newEmail != null) {
+                        newEmail = newEmail.toLowerCase();
+                }
+        }
+}

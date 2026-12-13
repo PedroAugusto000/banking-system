@@ -59,7 +59,7 @@ public class UserService {
     @Transactional
     public MessageResponseDTO create(UserRequestDTO userRequestDTO) {
 
-        String email = userRequestDTO.email().toLowerCase(Locale.ROOT);
+        String email = userRequestDTO.email();
 
         if(notifyIfDuplicate(userRequestDTO, email)) {
             return GENERIC_RESPONSE;
