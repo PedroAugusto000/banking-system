@@ -9,7 +9,7 @@ public class InvalidActivationCodeException extends BusinessException {
         super(
                 "INVALID_ACTIVATION_CODE",
                 "Invalid activation code.",
-                "The activation code is invalid or expired.",
+                "The activation code is invalid, expired, or too many attempts were made. Please wait a few minutes or request a new code.",
                 HttpStatus.BAD_REQUEST
         );
     }
