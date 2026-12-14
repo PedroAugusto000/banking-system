@@ -14,6 +14,7 @@ import io.gitlab.pedroaugusto000.bankingsystem.user.model.UserSecurityState;
 import io.gitlab.pedroaugusto000.bankingsystem.user.model.enums.Status;
 import io.gitlab.pedroaugusto000.bankingsystem.user.repository.SecurityStateRepository;
 import io.gitlab.pedroaugusto000.bankingsystem.user.repository.UserRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +27,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -38,7 +40,7 @@ public class UserService {
     private final SecurityStateRepository securityStateRepository;
     private final AccountRepository accountRepository;
 
-    private static final MessageResponseDTO GENERIC_RESPONSE = new MessageResponseDTO("If the register is possible you'll receive an email with instructions.");
+    public static final MessageResponseDTO GENERIC_RESPONSE = new MessageResponseDTO("If the register is possible you'll receive an email with instructions.");
 
     private static final long CHANGE_EMAIL_VERIFICATION_CODE_EXPIRES_IN_MINUTES = 15;
 
@@ -54,30 +56,32 @@ public class UserService {
         this.clock = clock;
     }
 
-    // Create user
+    // User Registration
     @Transactional
     public MessageResponseDTO create(UserRequestDTO userRequestDTO) {
 
-        if (userRepository.existsByEmail(userRequestDTO.email().toLowerCase())) {
-            notificationService.sendDuplicateRegistrationAlert(userRequestDTO.email());
+        String email = userRequestDTO.email();
+
+        if(notifyIfDuplicate(userRequestDTO, email)) {
             return GENERIC_RESPONSE;
         }
+
         Optional<User> existByCpf = userRepository.findByCpf(userRequestDTO.cpf());
 
-        if(existByCpf.isPresent()) {
-            String email = existByCpf.get().getEmail();
-            notificationService.sendDuplicateRegistrationAlert(email);
+        if (existByCpf.isPresent()) {
+            String emailCpf = existByCpf.get().getEmail();
+            notificationService.sendDuplicateRegistrationAlert(emailCpf);
             return GENERIC_RESPONSE;
         }
 
         User user = new User(
                 userRequestDTO.cpf(),
                 userRequestDTO.name(),
-                userRequestDTO.email(),
+                email,
                 passwordEncoder.encode(userRequestDTO.password())
         );
 
-        userRepository.save(user);
+        userRepository.saveAndFlush(user);
 
         String code = String.format("%06d", RANDOM.nextInt(1_000_000));
         String hashCode = HashUtils.generateTokenHash(code);
@@ -88,7 +92,7 @@ public class UserService {
 
         securityStateRepository.save(userSecurityState);
 
-        notificationService.sendActivationEmail(userRequestDTO.email(), code);
+        notificationService.sendActivationEmail(email, code);
 
         return GENERIC_RESPONSE;
     }
@@ -96,15 +100,17 @@ public class UserService {
     // Activate User Account
     @Transactional(noRollbackFor = InvalidActivationCodeException.class)
     public MessageResponseDTO activateUserAccount(UserActivateAccountDTO dto) {
+        String email = dto.email().toString();
+
         Instant now = Instant.now(clock);
 
-        User user = userRepository.findByEmail(dto.email().toLowerCase()).orElseThrow(() -> new InvalidActivationCodeException());
+        User user = userRepository.findByEmail(email).orElseThrow(() -> new InvalidActivationCodeException());
 
         if(user.getStatus() != Status.PENDING_VERIFICATION) {
             throw new InvalidActivationCodeException();
         }
 
-        UserSecurityState securityState = securityStateRepository.findById(user.getId()).orElseThrow(() -> new InvalidActivationCodeException());
+        UserSecurityState securityState = securityStateRepository.findByIdForUpdate(user.getId()).orElseThrow(() -> new InvalidActivationCodeException());
 
         securityState.assertActivationAccountNotBlocked(now);
 
@@ -132,12 +138,9 @@ public class UserService {
     }
 
     // Resend Activate Code
-    // A resend is only allowed after the 60-second cooldown, counted from the issuance of the last activation code (see "1. User Registration").
-    // The failed attempt counter is reset (see "2. Account Activation").
-    // The 60-second cooldown restarts.
     @Transactional
     public MessageResponseDTO resendActivateCode(EmailRequestDTO requestDTO) {
-        String email = requestDTO.email();
+        String email = requestDTO.email().toLowerCase();
         Instant now = Instant.now(clock);
 
         String generatedCode = String.format("%06d", RANDOM.nextInt(1_000_000));
@@ -199,7 +202,7 @@ public class UserService {
         String newEmail = requestDTO.newEmail();
 
         User user = findUserOrElseThrow(userId);
-        UserSecurityState userSecurityState = securityStateRepository.findById(user.getId())
+        UserSecurityState userSecurityState = securityStateRepository.findByIdForUpdate(user.getId())
                 .orElseThrow(this::securityStateNotFound);
 
         userSecurityState.assertChangeEmailNotBlocked(now);
@@ -238,7 +241,7 @@ public class UserService {
         Instant now = Instant.now(clock);
 
         User user = findUserOrElseThrow(userId);
-        UserSecurityState userSecurityState = securityStateRepository.findById(userId)
+        UserSecurityState userSecurityState = securityStateRepository.findByIdForUpdate(userId)
                 .orElseThrow(this::securityStateNotFound);
 
         userSecurityState.assertChangeEmailConfirmNotBlocked(now);
@@ -273,7 +276,15 @@ public class UserService {
 
         String oldEmail = user.getEmail();
 
-        user.changeEmail(pendingEmail);
+        try{
+            user.changeEmail(pendingEmail);
+            userRepository.flush();
+        } catch (DataIntegrityViolationException e) {
+            if(isEmailUniqueViolation(e)) {
+                throw new EmailAlreadyInUseException();
+            } throw e;
+        }
+
         userSecurityState.clearPendingEmailChange();
 
         notificationService.sendEmailChangeAlert(oldEmail);
@@ -284,18 +295,16 @@ public class UserService {
     // Deactivate User
     @Transactional
     public void deactivateUser(UUID userId) {
-        User user = findUserOrElseThrow(userId);
+        User user = userRepository.findByIdForUpdate(userId).orElseThrow(() -> new ResourceNotFoundException("User not found.", "User not found"));
 
         List<Account> activeAccounts =
-                accountRepository.findByUserIdAndStatus(userId, AccountStatus.ACTIVE);
+                accountRepository.findByUserIdAndStatusForUpdate(userId, AccountStatus.ACTIVE);
 
-        boolean hasNonZeroBalance = activeAccounts.stream()
-                .anyMatch(a -> a.getBalance().compareTo(BigDecimal.ZERO) != 0);
-
-        if (hasNonZeroBalance) {
+        if(activeAccounts.stream().anyMatch(a -> a.getBalance().signum() != 0)) {
             throw new ActiveAccountWithBalanceException();
         }
 
+        activeAccounts.forEach(Account::closeAccount);
         user.deactivate();
     }
 
@@ -310,5 +319,29 @@ public class UserService {
 
     private User findUserOrElseThrow(UUID userId) {
         return userRepository.findById(userId).orElseThrow(this::userNotFound);
+    }
+
+    private boolean notifyIfDuplicate(UserRequestDTO dto, String email) {
+        if (userRepository.existsByEmail(email)) {
+            notificationService.sendDuplicateRegistrationAlert(email);
+            return true;
+        }
+
+        return userRepository.findByCpf(dto.cpf())
+                .map(existing -> {
+                    notificationService.sendDuplicateRegistrationAlert(existing.getEmail());
+                    return true;
+                }).orElse(false);
+    }
+
+    @Transactional(readOnly = true)
+    public void handleDuplicateRegistration(UserRequestDTO dto) {
+        notifyIfDuplicate(dto, dto.email().toLowerCase(Locale.ROOT));
+    }
+
+    private boolean isEmailUniqueViolation(DataIntegrityViolationException e) {
+        Throwable cause = e.getCause();
+        return cause instanceof org.hibernate.exception.ConstraintViolationException cve
+                && "users_email_key".equals(cve.getConstraintName());
     }
 }

@@ -2,6 +2,9 @@
 
 ## v.0.1 - Release
 
+### Fixes
+
+
 ### Features
 - [ ] Resend closure account code (invalidating the previous code when a new one is generated) ;
 

@@ -1,9 +1,9 @@
 package io.gitlab.pedroaugusto000.bankingsystem.user.model;
 
 import io.gitlab.pedroaugusto000.bankingsystem.common.model.AttemptLimiter;
-import io.gitlab.pedroaugusto000.bankingsystem.user.exception.ActivationAccountCooldownException;
 import io.gitlab.pedroaugusto000.bankingsystem.user.exception.ChangeEmailBlockedException;
 import io.gitlab.pedroaugusto000.bankingsystem.user.exception.ChangeEmailConfirmBlockedException;
+import io.gitlab.pedroaugusto000.bankingsystem.user.exception.InvalidActivationCodeException;
 import jakarta.persistence.*;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
@@ -123,7 +123,7 @@ public class UserSecurityState {
 
     public void assertActivationAccountNotBlocked(Instant now) {
         if (activationLimiter.isBlocked(now)) {
-            throw new ActivationAccountCooldownException();
+            throw new InvalidActivationCodeException();
         }
     }
 

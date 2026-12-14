@@ -4,6 +4,8 @@ import io.gitlab.pedroaugusto000.bankingsystem.auth.validation.ValidPassword;
 import jakarta.validation.constraints.*;
 import org.hibernate.validator.constraints.br.CPF;
 
+import java.util.Locale;
+
 public record UserRequestDTO (
         @NotBlank(message = "CPF is required.")
         @Pattern(regexp = "\\d{11}", message = "CPF must contain exactly 11 digits.")
@@ -21,4 +23,10 @@ public record UserRequestDTO (
         @NotBlank(message = "Password is required.")
         @ValidPassword
         String password
-){}
+){
+        public UserRequestDTO {
+                if(email != null) {
+                        email = email.toLowerCase(Locale.ROOT);
+                }
+        }
+}
