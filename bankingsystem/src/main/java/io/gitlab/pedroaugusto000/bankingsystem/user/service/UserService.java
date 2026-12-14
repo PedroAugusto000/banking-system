@@ -14,6 +14,7 @@ import io.gitlab.pedroaugusto000.bankingsystem.user.model.UserSecurityState;
 import io.gitlab.pedroaugusto000.bankingsystem.user.model.enums.Status;
 import io.gitlab.pedroaugusto000.bankingsystem.user.repository.SecurityStateRepository;
 import io.gitlab.pedroaugusto000.bankingsystem.user.repository.UserRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -275,7 +276,15 @@ public class UserService {
 
         String oldEmail = user.getEmail();
 
-        user.changeEmail(pendingEmail);
+        try{
+            user.changeEmail(pendingEmail);
+            userRepository.flush();
+        } catch (DataIntegrityViolationException e) {
+            if(isEmailUniqueViolation(e)) {
+                throw new EmailAlreadyInUseException();
+            } throw e;
+        }
+
         userSecurityState.clearPendingEmailChange();
 
         notificationService.sendEmailChangeAlert(oldEmail);
@@ -330,5 +339,11 @@ public class UserService {
     @Transactional(readOnly = true)
     public void handleDuplicateRegistration(UserRequestDTO dto) {
         notifyIfDuplicate(dto, dto.email().toLowerCase(Locale.ROOT));
+    }
+
+    private boolean isEmailUniqueViolation(DataIntegrityViolationException e) {
+        Throwable cause = e.getCause();
+        return cause instanceof org.hibernate.exception.ConstraintViolationException cve
+                && "users_email_key".equals(cve.getConstraintName());
     }
 }
