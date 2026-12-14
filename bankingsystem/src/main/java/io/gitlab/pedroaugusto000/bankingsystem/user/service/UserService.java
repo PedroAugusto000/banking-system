@@ -295,18 +295,16 @@ public class UserService {
     // Deactivate User
     @Transactional
     public void deactivateUser(UUID userId) {
-        User user = findUserOrElseThrow(userId);
+        User user = userRepository.findByIdForUpdate(userId).orElseThrow(() -> new ResourceNotFoundException("User not found.", "User not found"));
 
         List<Account> activeAccounts =
-                accountRepository.findByUserIdAndStatus(userId, AccountStatus.ACTIVE);
+                accountRepository.findByUserIdAndStatusForUpdate(userId, AccountStatus.ACTIVE);
 
-        boolean hasNonZeroBalance = activeAccounts.stream()
-                .anyMatch(a -> a.getBalance().compareTo(BigDecimal.ZERO) != 0);
-
-        if (hasNonZeroBalance) {
+        if(activeAccounts.stream().anyMatch(a -> a.getBalance().signum() != 0)) {
             throw new ActiveAccountWithBalanceException();
         }
 
+        activeAccounts.forEach(Account::closeAccount);
         user.deactivate();
     }
 
