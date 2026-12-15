@@ -107,21 +107,14 @@ public class Account {
     }
 
     public void deposit(BigDecimal amount) {
-        this.balance = this.getBalance().add(amount);
+        this.balance = balance.add(amount);
     }
 
     public void withdraw(BigDecimal amount) {
-        this.balance = this.getBalance().subtract(amount);
-    }
-
-    public void debit(BigDecimal amount) {
         if (balance.compareTo(amount) < 0) {
             throw new InsufficientBalanceException();
         }
         this.balance = balance.subtract(amount);
     }
 
-    public void credit(BigDecimal amount) {
-        this.balance = balance.add(amount);
-    }
 }

@@ -84,10 +84,6 @@ public class TransactionService {
             throw new AccountNotActiveException("Cannot withdraw funds into an inactive or closed account.");
         }
 
-        if(amount.compareTo(account.getBalance()) > 0) {
-            throw new InsufficientBalanceException();
-        }
-
         Transaction transaction = new Transaction(
                 requestDTO.fromAccountId(),
                 null,
@@ -134,8 +130,8 @@ public class TransactionService {
             throw destinationUnavailable();
         }
 
-        source.debit(amount);
-        destination.credit(amount);
+        source.withdraw(amount);
+        destination.deposit(amount);
 
         Transaction transaction = new Transaction(
                 sourceId,
