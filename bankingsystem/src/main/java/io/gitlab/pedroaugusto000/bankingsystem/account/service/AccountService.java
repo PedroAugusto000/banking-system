@@ -178,7 +178,7 @@ public class AccountService {
 
         account.closeAccount();
         state.resetClosureRequest();
-        accountSecurityStateRepository.save(state);
+        accountRepository.saveAndFlush(account);
 
         return new ClosureAccountResponseDTO(
                 accountId,
