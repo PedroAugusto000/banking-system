@@ -24,6 +24,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -46,6 +47,7 @@ public class TransactionService {
 
     @Transactional
     public TransactionResponseDTO depositFund(DepositRequestDTO requestDTO) {
+        BigDecimal amount = requestDTO.amount();
 
         Account destinationAccount = accountRepository.findByIdForUpdate(requestDTO.toAccountId())
                 .orElseThrow(this::accountNotFound);
@@ -54,13 +56,13 @@ public class TransactionService {
             throw new AccountNotActiveException("Cannot deposit funds into an inactive or closed account.");
         }
 
-        destinationAccount.deposit(requestDTO.amount());
+        destinationAccount.deposit(amount);
         accountRepository.save(destinationAccount);
 
         Transaction transaction = new Transaction(
                 null,
                 requestDTO.toAccountId(),
-                requestDTO.amount(),
+                amount,
                 DEFAULT_CURRENCY,
                 TransactionType.DEPOSIT,
                 TransactionStatus.COMPLETED,
@@ -74,20 +76,22 @@ public class TransactionService {
 
     @Transactional
     public TransactionResponseDTO withdrawFund(WithdrawRequestDTO requestDTO, UUID userId) {
+        BigDecimal amount = requestDTO.amount();
+
         Account account = accountRepository.findByIdAndUserIdForUpdate(requestDTO.fromAccountId(), userId).orElseThrow(this::accountNotFound);
 
         if (account.getStatus() != AccountStatus.ACTIVE) {
             throw new AccountNotActiveException("Cannot withdraw funds into an inactive or closed account.");
         }
 
-        if(requestDTO.amount().compareTo(account.getBalance()) > 0) {
+        if(amount.compareTo(account.getBalance()) > 0) {
             throw new InsufficientBalanceException();
         }
 
         Transaction transaction = new Transaction(
                 requestDTO.fromAccountId(),
                 null,
-                requestDTO.amount(),
+                amount,
                 DEFAULT_CURRENCY,
                 TransactionType.WITHDRAWAL,
                 TransactionStatus.COMPLETED,

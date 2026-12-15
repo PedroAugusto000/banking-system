@@ -59,7 +59,7 @@ public class TransactionController {
         return ResponseEntity.status(HttpStatus.CREATED).body(transference);
     }
 
-    @GetMapping("{transactionId}")
+    @GetMapping("/{transactionId}")
     public ResponseEntity<TransactionResponseDTO> getTransactionDetails(
             @PathVariable("transactionId") UUID transactionId,
             @AuthenticationPrincipal CustomUserDetails userDetails
