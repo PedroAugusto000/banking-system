@@ -141,10 +141,6 @@ public class AccountService {
         AccountSecurityState state = accountSecurityStateRepository.findById(accountId).orElseThrow(() ->
                 new ResourceNotFoundException("Account token not found.", "Account token not found."));
 
-        if(!userId.equals(account.getUser().getId())) {
-            throw accountNotFound();
-        }
-
         state.assertClosureConfirmNotBlock(now);
 
         if (account.getStatus() == AccountStatus.CLOSED) {
