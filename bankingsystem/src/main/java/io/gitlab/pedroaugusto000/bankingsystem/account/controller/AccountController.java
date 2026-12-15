@@ -4,6 +4,7 @@ import io.gitlab.pedroaugusto000.bankingsystem.account.dto.AccountRequestDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.account.dto.AccountResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.account.dto.BalanceResponseDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.account.dto.ClosureAccountResponseDTO;
+import io.gitlab.pedroaugusto000.bankingsystem.account.service.AccountRegistrationService;
 import io.gitlab.pedroaugusto000.bankingsystem.account.service.AccountService;
 import io.gitlab.pedroaugusto000.bankingsystem.application.dto.CodeRequestDTO;
 import io.gitlab.pedroaugusto000.bankingsystem.application.dto.MessageResponseDTO;
@@ -22,9 +23,11 @@ import java.util.UUID;
 public class AccountController {
 
     private final AccountService accountService;
+    private final AccountRegistrationService accountRegistrationService;
 
-    public AccountController(AccountService accountService) {
+    public AccountController(AccountService accountService, AccountRegistrationService accountRegistrationService) {
         this.accountService = accountService;
+        this.accountRegistrationService = accountRegistrationService;
     }
 
     // Create banking account
@@ -33,7 +36,7 @@ public class AccountController {
             @RequestBody @Valid AccountRequestDTO requestDTO,
             @AuthenticationPrincipal CustomUserDetails userDetails
     ) {
-        AccountResponseDTO createService = accountService.createAccount(requestDTO, userDetails.getId());
+        AccountResponseDTO createService = accountRegistrationService.create(requestDTO, userDetails.getId());
         return ResponseEntity.status(HttpStatus.CREATED).body(createService);
     }
 
