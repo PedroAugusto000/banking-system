@@ -26,11 +26,4 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID>,
     """)
     Optional<Transaction> findByIdAndParticipantUserId(@Param("transactionId") UUID transactionId,
                                                        @Param("userId") UUID userId);
-
-    @Query("""
-    select t from Transaction t
-    where t.fromAccountId = :accountId
-       or t.toAccountId = :accountId
-    """)
-    Page<Transaction> findStatement(@Param("accountId") UUID accountId, Pageable pageable);
 }
