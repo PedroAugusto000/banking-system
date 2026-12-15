@@ -177,7 +177,7 @@ INSUFFICIENT_BALANCE.***
 | **Code** | **Status** | **When It Occurs** | **Title** | **Response Message** |
 |----|----|----|----|----|
 | ACCOUNT_NOT_FOUND | 404 | The source account does not exist or belongs to another user. | Account not found. | Account not found. |
-| ACCOUNT_NOT_ACTIVE | 422 | The source account is BLOCKED or CLOSED. | Unprocessable Entity | Cannot withdraw funds from an inactive or closed account. |
+| ACCOUNT_NOT_ACTIVE | 422 | The source account is BLOCKED or CLOSED. | Destination account is blocked or closed. | Cannot withdraw funds from an inactive or closed account. |
 | INSUFFICIENT_BALANCE | 422 | The requested amount is greater than the account balance. | Insufficient balance | Insufficient balance to complete the transaction. |
 
 ## **3. Transfer Funds:**
