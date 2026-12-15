@@ -221,7 +221,7 @@ distinction is internal only.
 | NOT_FOUND | No user exists with the provided email. | Nothing happens. | 400 + generic response |
 | INVALID_CODE | The code does not match the stored hash. | Failed attempt counter is incremented. | 400 + generic response |
 | CODE_EXPIRED | The code was issued more than 15 minutes ago. | No status change. User must request a new code. | 400 + generic response |
-| ATTEMPTS_EXCEEDED | Maximum number of failed attempts reached. | Current code is invalidated. User must request a new one. | 429 + message for the exceeded attempts |
+| ATTEMPTS_EXCEEDED | Maximum number of failed attempts reached. | Current code is invalidated. User must request a new one. | 400 + generic response |
 | USER_ALREADY_ACTIVE | The user status is ‘ACTIVE’. | Nothing happens. | 400 + generic response |
 | USER_INACTIVE | The user status is ‘INACTIVE’. | Nothing happens. Activation is not a reactivation flow. | 400 + generic response |
 

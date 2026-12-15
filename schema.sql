@@ -152,5 +152,10 @@ CREATE TABLE transactions (
         CHECK (amount > 0)
 );
 
+CREATE UNIQUE INDEX uk_account_user_type_active
+ON accounts (user_id, account_type)
+WHERE status <> 'CLOSED';
+
 CREATE INDEX idx_transactions_from_account_id ON transactions (from_account_id);
+
 CREATE INDEX idx_transactions_to_account_id   ON transactions (to_account_id);
