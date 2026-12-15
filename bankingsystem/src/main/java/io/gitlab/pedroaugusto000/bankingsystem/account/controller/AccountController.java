@@ -46,7 +46,7 @@ public class AccountController {
 
     // Get User Account By ID
     @GetMapping("/{accountId}")
-    public ResponseEntity getAccountById(
+    public ResponseEntity<AccountResponseDTO> getAccountById(
             @PathVariable("accountId") UUID accountId,
             @AuthenticationPrincipal CustomUserDetails userDetails
     ) {
