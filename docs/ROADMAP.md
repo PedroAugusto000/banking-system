@@ -2,13 +2,9 @@
 
 ## v.0.1 - Release
 
-### Fixes
+## Tests
 
-
-### Features
-- [ ] Resend closure account code (invalidating the previous code when a new one is generated) ;
-
-### Tests
+### New Tests
 - [ ] AuthService
 - [ ] AccountService
 - [ ] TransactionService
@@ -17,6 +13,27 @@
 - [ ] TransactionController
 - [ ] Entities: Account, AccountSecurityState, Transaction
 - [ ] Security Unit Tests
+
+### Compilation Errors
+- [ ] UserServiceDeactivateTest
+
+### Failing Tests
+
+| Test Class / Method | Failed Tests |
+|---|---:|
+| UserControllerCreateTest | 10 |
+| UserService.changeEmail | 11 |
+| UserSecurityStateTest | 2 |
+| UserService.confirmChangeEmail | 7 |
+| UserService.create | 3 |
+| UserControllerGetCurrentUserProfile | 3 |
+| **Total** | **36** |
+
+### Test Maintenance
+- [ ] Fix compilation errors
+- [ ] Investigate and fix failing tests
+- [ ] Run the complete test suite
+- [ ] Ensure all tests pass
 
 ---
 
