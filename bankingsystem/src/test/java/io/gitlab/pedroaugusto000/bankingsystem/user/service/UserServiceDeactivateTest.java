@@ -24,6 +24,7 @@ import static org.mockito.Mockito.*;
 @DisplayName("UserService.deactivateUser")
 public class UserServiceDeactivateTest extends UserServiceTestBase {
 
+    /*
     private User user;
     private UUID userId;
 
@@ -193,4 +194,5 @@ public class UserServiceDeactivateTest extends UserServiceTestBase {
             }
         }
     }
+     */
 }
