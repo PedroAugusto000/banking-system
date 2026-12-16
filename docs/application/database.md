@@ -2,7 +2,7 @@
 
 ## ER Diagram
 
-![ER Diagram of the Banking System](assets/erd-banking-system.svg)
+![ER Diagram of the Banking System](../assets/erd-banking-system.svg)
 
 ## Conventions
 

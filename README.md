@@ -76,14 +76,15 @@ The project aims to demonstrate the implementation of a structured and secure ba
 
 ## Documentation
 
-- [Database](database.md)
-- [Sequence Diagrams](sequence-diagram.md)
-- [Package Organization](package.md)
-- [Infrastructure](infrastructure.md)
-- [Authentication and Authorization](authentication-and-authorization.md)
+- [Roadmap](docs/ROADMAP.md)
+- [Database](docs/application/database.md)
+- [Sequence Diagrams](docs/application/sequence-diagram.md)
+- [Package Organization](docs/application/package.md)
+- [Infrastructure](docs/application/infrastructure.md)
+- [Authentication and Authorization](docs/application/authentication-and-authorization.md)
 - API Contracts
-  - [General](...)
-  - [Auth](api/auth.md)
-  - [Users](api/users.md)
-  - [Accounts](api/accounts.md)
-  - [Transactions](api/transactions.md)
+  - [General](docs/api/general.md)
+  - [Auth](docs/api/auth.md)
+  - [Users](docs/api/auth.md)
+  - [Accounts](docs/api/auth.md)
+  - [Transactions](docs/api/auth.md)
