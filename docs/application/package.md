@@ -2,110 +2,110 @@
 
 **Base package:** `io.gitlab.pedroaugusto000.bankingsystem`
 
-O projeto segue uma arquitetura modular por domínio (*package by feature* / *domain-first*), em que cada domínio de negócio agrupa suas próprias camadas (`controller`, `service`, `repository`, `model`, `dto`, `exception`). Além dos domínios, há dois pacotes transversais: `application` (infraestrutura, configurações e tratamento global da aplicação) e `common` (componentes e utilitários compartilhados entre domínios).
+The project follows a domain-first (*package by feature*) modular architecture, where each business domain groups its own layers (`controller`, `service`, `repository`, `model`, `dto`, `exception`). In addition to the business domains, there are two cross-cutting packages: `application` (application-wide infrastructure, configuration, and error handling) and `common` (reusable components and utilities shared across domains).
 
-## Visão Geral
+## Overview
 
 ```text
 io.gitlab.pedroaugusto000.bankingsystem
-├── BankingsystemApplication        # Classe principal (@SpringBootApplication)
-├── application                     # Infraestrutura transversal e configuração global
-├── common                          # Componentes e utilitários reutilizáveis entre domínios
-├── auth                            # Autenticação, JWT, validação de senha e controle de acesso
-├── user                            # Cadastro, ativação, perfil, credenciais e desativação de usuários
-├── account                         # Abertura, consulta, saldo e encerramento de contas bancárias
-└── transaction                     # Depósitos, saques, transferências, detalhes e extratos
+├── BankingsystemApplication        # Main application entry point (@SpringBootApplication)
+├── application                     # Cross-cutting infrastructure and global configuration
+├── common                          # Shared components and utilities across domains
+├── auth                            # Authentication, JWT, password validation, and access control
+├── user                            # User registration, activation, profile, credentials, and deactivation
+├── account                         # Bank account creation, queries, balance, and closure
+└── transaction                     # Deposits, withdrawals, transfers, transaction details, and statements
 ```
 
 ---
 
-## 1. `application` — Infraestrutura Compartilhada
+## 1. `application` — Shared Infrastructure
 
-Centraliza configurações globais do Spring, tratamento padronizado de erros HTTP, envio de e-mails/notificações e DTOs/exceções genéricas da API.
+Centralizes global Spring configurations, standardized HTTP error handling, email/notification delivery, and shared API DTOs and base exceptions.
 
-| Subpacote | Classes | Responsabilidade |
+| Subpackage | Classes | Responsibility |
 |---|---|---|
-| `config` | `ClockConfig`, `JpaAuditingConfig` | Beans globais de `Clock` (UTC) e habilitação de auditoria JPA (`@CreatedDate`, `@LastModifiedDate`). |
-| `dto` | `CodeRequestDTO`, `ErrorResponseDTO`, `ErrorValidationDTO`, `FieldErrorDTO`, `MessageResponseDTO` | DTOs compartilhados de requisição de código e respostas padronizadas de sucesso, erro e validação. |
-| `email` | `EmailService`, `EmailServiceImpl` | Abstração e implementação síncrona de envio de e-mails via `JavaMailSender`. |
-| `exception` | `BusinessException`, `ResourceNotFoundException`, `SendEmailException` | Exceções base reutilizáveis para regras de negócio, recursos não encontrados e falhas de envio de e-mail. |
-| `handler` | `GlobalExceptionHandler` | `@RestControllerAdvice` responsável por traduzir exceções de negócio, validação, lock otimista e HTTP em `ErrorResponseDTO` / `ErrorValidationDTO`. |
-| `notification` | `NotificationService`, `NotificationServiceImpl` | Composição e disparo de notificações transacionais por e-mail (ativação, troca de e-mail, alertas de segurança e encerramento de conta). |
-| `security` | `SecurityConfig` | Cadeia de filtros do Spring Security (stateless, CSRF desabilitado, rotas públicas/autenticadas, `PasswordEncoder` BCrypt e `AuthenticationManager`). |
-| `seeder` | `DevDataSeeder` | Popula usuários iniciais no perfil `dev` via `CommandLineRunner`. |
+| `config` | `ClockConfig`, `JpaAuditingConfig` | Global `Clock` (UTC) bean and JPA auditing setup (`@CreatedDate`, `@LastModifiedDate`). |
+| `dto` | `CodeRequestDTO`, `ErrorResponseDTO`, `ErrorValidationDTO`, `FieldErrorDTO`, `MessageResponseDTO` | Shared code-verification request DTO and standardized success, error, and field-validation response DTOs. |
+| `email` | `EmailService`, `EmailServiceImpl` | Email-sending abstraction and synchronous implementation using `JavaMailSender`. |
+| `exception` | `BusinessException`, `ResourceNotFoundException`, `SendEmailException` | Reusable base exceptions for business rules, missing resources, and email-delivery failures. |
+| `handler` | `GlobalExceptionHandler` | `@RestControllerAdvice` translating business, validation, optimistic locking, and HTTP exceptions into `ErrorResponseDTO` / `ErrorValidationDTO`. |
+| `notification` | `NotificationService`, `NotificationServiceImpl` | Composes and sends transactional email notifications (account activation, email change, security alerts, and account closure). |
+| `security` | `SecurityConfig` | Spring Security filter chain (stateless sessions, CSRF disabled, public vs. authenticated routes, BCrypt `PasswordEncoder`, and `AuthenticationManager`). |
+| `seeder` | `DevDataSeeder` | Seeds initial development users under the `dev` profile via `CommandLineRunner`. |
 
 ---
 
-## 2. `common` — Utilitários e Modelos Compartilhados
+## 2. `common` — Shared Models and Utilities
 
-Componentes independentes de infraestrutura web reutilizados por múltiplos domínios.
+Web-independent components reused by multiple business domains.
 
-| Subpacote | Classes | Responsabilidade |
+| Subpackage | Classes | Responsibility |
 |---|---|---|
-| `model` | `AttemptLimiter` | Objeto `@Embeddable` para controle de tentativas falhas, cooldown e bloqueio temporário (`attempts`, `blockedUntil`), usado em `UserSecurityState` e `AccountSecurityState`. |
-| `util` | `HashUtils` | Geração de hash SHA-256 em hexadecimal (`generateTokenHash`) para códigos de verificação. |
+| `model` | `AttemptLimiter` | `@Embeddable` helper tracking failed attempts, cooldowns, and temporary lockouts (`attempts`, `blockedUntil`), used by `UserSecurityState` and `AccountSecurityState`. |
+| `util` | `HashUtils` | SHA-256 hex hashing utility (`generateTokenHash`) for verification codes. |
 
 ---
 
-## 3. `auth` — Autenticação e Autorização
+## 3. `auth` — Authentication and Authorization
 
-Responsável por login, renovação de sessão (refresh token), logout, geração/validação de JWT e integração com o Spring Security.
+Handles login, session renewal (refresh token), logout, JWT generation/validation, and Spring Security integration.
 
-| Subpacote | Classes | Responsabilidade |
+| Subpackage | Classes | Responsibility |
 |---|---|---|
-| `controller` | `AuthController` | Endpoints `/api/auth/login`, `/api/auth/refresh` e `/api/auth/logout`. |
-| `dto` | `LoginRequestDTO`, `LoginResponseDTO`, `RefreshRequestDTO`, `RefreshResponseDTO` | Contratos de entrada e saída para login e renovação de tokens. |
-| `exception` | `InvalidAccessTokenException`, `InvalidCredentialsException`, `InvalidRefreshTokenException`, `UserLockedException` | Exceções específicas de autenticação, token inválido e bloqueio por excesso de tentativas. |
-| `security` | `CustomAccessDeniedHandler`, `CustomAuthenticationEntryPoint`, `CustomUserDetails`, `CustomUserDetailsService` | Adaptação de `User` para `UserDetails`, carga por CPF/ID e respostas JSON `401`/`403`. |
-| `security.filter` | `JwtAuthFilter` | Filtro `OncePerRequestFilter` que valida JWT (`type = ACCESS`), status `ACTIVE` e `tokenVersion` do usuário. |
-| `service` | `AuthService`, `JwtService` | Regras de login com lockout, emissão/validação de tokens HMAC-SHA256, refresh e invalidação de sessões. |
-| `validation` | `ValidPassword`, `PasswordValidator` | Anotação e validador Bean Validation para política de complexidade de senha. |
+| `controller` | `AuthController` | Endpoints under `/api/auth`: `/login`, `/refresh`, and `/logout`. |
+| `dto` | `LoginRequestDTO`, `LoginResponseDTO`, `RefreshRequestDTO`, `RefreshResponseDTO` | Request and response contracts for login and token refresh. |
+| `exception` | `InvalidAccessTokenException`, `InvalidCredentialsException`, `InvalidRefreshTokenException`, `UserLockedException` | Authentication, invalid token, and failed-attempt lockout exceptions. |
+| `security` | `CustomAccessDeniedHandler`, `CustomAuthenticationEntryPoint`, `CustomUserDetails`, `CustomUserDetailsService` | Adapts `User` to `UserDetails`, loads users by CPF/ID, and renders JSON `401`/`403` responses. |
+| `security.filter` | `JwtAuthFilter` | `OncePerRequestFilter` validating JWTs (`type = ACCESS`), `ACTIVE` status, and matching `tokenVersion`. |
+| `service` | `AuthService`, `JwtService` | Login lockout policy, HMAC-SHA256 token issuance/verification, token refresh, and session invalidation. |
+| `validation` | `ValidPassword`, `PasswordValidator` | Bean Validation annotation and validator enforcing password complexity rules. |
 
 ---
 
-## 4. `user` — Gestão de Usuários
+## 4. `user` — User Management
 
-Gerencia todo o ciclo de vida do usuário: cadastro, ativação por código, consulta/atualização de perfil, alteração de senha e e-mail e desativação lógica.
+Manages the full user lifecycle: registration, code-based activation, profile retrieval/update, password and email changes, and logical deactivation.
 
-| Subpacote | Classes | Responsabilidade |
+| Subpackage | Classes | Responsibility |
 |---|---|---|
-| `controller` | `UserController` | Endpoints sob `/api/users` (cadastro, ativação, reenvio de código e operações em `/me`). |
-| `dto` | `EmailRequestDTO`, `UserActivateAccountDTO`, `UserChangeEmailDTO`, `UserChangePasswordDTO`, `UserRequestDTO`, `UserResponseDTO`, `UserUpdateDTO`, `VerificationCodeEmailChangeDTO` | Contratos de entrada e saída das operações de usuário (com normalização de e-mail para minúsculas onde aplicável). |
-| `exception` | `ActiveAccountWithBalanceException`, `ChangeEmailBlockedException`, `ChangeEmailConfirmBlockedException`, `EmailAlreadyInUseException`, `ExpiredCodeException`, `InvalidActivationCodeException`, `InvalidCodeEmailChangeException`, `InvalidCurrentPasswordException`, `NoPendingEmailChangeException`, `SameEmailException`, `SamePasswordException` | Violações de regras de negócio dos fluxos de ativação, credenciais, troca de e-mail e desativação. |
-| `model` | `User`, `UserSecurityState` | Entidade principal de usuário (`tokenVersion`, status, dados cadastrais) e estado de segurança (hashes de códigos, cooldowns e limitadores). |
-| `model.enums` | `Status` | Estados do usuário (`PENDING_VERIFICATION`, `ACTIVE`, `INACTIVE`). |
-| `repository` | `UserRepository`, `SecurityStateRepository` | Persistência JPA e consultas com lock pessimista (`FOR UPDATE`) para usuário e estado de segurança. |
-| `service` | `UserRegistrationService`, `UserService` | Coordenação transacional dos fluxos de usuário; `UserRegistrationService` isola tratamento de violação de unicidade no cadastro. |
+| `controller` | `UserController` | Endpoints under `/api/users` (registration, activation, code resend, and `/me` operations). |
+| `dto` | `EmailRequestDTO`, `UserActivateAccountDTO`, `UserChangeEmailDTO`, `UserChangePasswordDTO`, `UserRequestDTO`, `UserResponseDTO`, `UserUpdateDTO`, `VerificationCodeEmailChangeDTO` | Input/output contracts for user operations (including email lowercasing where applicable). |
+| `exception` | `ActiveAccountWithBalanceException`, `ChangeEmailBlockedException`, `ChangeEmailConfirmBlockedException`, `EmailAlreadyInUseException`, `ExpiredCodeException`, `InvalidActivationCodeException`, `InvalidCodeEmailChangeException`, `InvalidCurrentPasswordException`, `NoPendingEmailChangeException`, `SameEmailException`, `SamePasswordException` | Business-rule exceptions for activation, credentials, email-change, and deactivation flows. |
+| `model` | `User`, `UserSecurityState` | Core user entity (`tokenVersion`, status, profile data) and security state (verification code hashes, cooldowns, and limiters). |
+| `model.enums` | `Status` | User lifecycle statuses (`PENDING_VERIFICATION`, `ACTIVE`, `INACTIVE`). |
+| `repository` | `UserRepository`, `SecurityStateRepository` | JPA persistence and pessimistic-locking (`FOR UPDATE`) queries for users and security states. |
+| `service` | `UserRegistrationService`, `UserService` | Transactional orchestration for user workflows; `UserRegistrationService` isolates duplicate-registration constraint handling. |
 
 ---
 
-## 5. `account` — Contas Bancárias
+## 5. `account` — Bank Accounts
 
-Gerencia abertura de contas (`CHECKING` / `SAVING`), listagem, consulta por ID, consulta de saldo e encerramento em duas etapas com verificação por código.
+Manages bank account creation (`CHECKING` / `SAVING`), listing, detail and balance queries, and two-step code-verified account closure.
 
-| Subpacote | Classes | Responsabilidade |
+| Subpackage | Classes | Responsibility |
 |---|---|---|
-| `controller` | `AccountController` | Endpoints sob `/api/accounts` (criação, listagem, detalhes, saldo, `closure-request` e `closure-confirmation`). |
-| `dto` | `AccountRequestDTO`, `AccountResponseDTO`, `BalanceResponseDTO`, `ClosureAccountResponseDTO` | Contratos de criação, visualização de conta, saldo e confirmação de encerramento. |
-| `exception` | `AccountAlreadyClosedException`, `AccountHasBalanceException`, `AccountTypeAlreadyExistException`, `ClosureAccountBlockedException`, `ExpiredClosureCodeException`, `InvalidClosureCodeException`, `NoPendingClosureException` | Regras de unicidade de tipo ativo, impedimento de encerramento com saldo/já encerrada e validação/bloqueio do código de encerramento. |
-| `model` | `Account`, `AccountSecurityState` | Entidade de conta (número de 9 dígitos, saldo, `@Version` para lock otimista, métodos `deposit`/`withdraw`/`closeAccount`) e estado de segurança do encerramento. |
-| `model.enums` | `AccountStatus`, `AccountType` | Status da conta (`ACTIVE`, `CLOSED`) e tipos (`CHECKING`, `SAVING`). |
-| `repository` | `AccountRepository`, `AccountSecurityStateRepository` | Consultas por usuário, geração/verificação de número de conta e locks pessimistas (`findByIdForUpdate`, `findByIdAndUserIdForUpdate`, `findAllByIdForUpdate`). |
-| `service` | `AccountRegistrationService`, `AccountService` | Regras de abertura (com tratamento da constraint `uk_account_user_type_active`), consultas e fluxo de encerramento em duas etapas. |
+| `controller` | `AccountController` | Endpoints under `/api/accounts` (creation, listing, details, balance, `closure-request`, and `closure-confirmation`). |
+| `dto` | `AccountRequestDTO`, `AccountResponseDTO`, `BalanceResponseDTO`, `ClosureAccountResponseDTO` | Contracts for account creation, account details, balance inquiry, and closure confirmation. |
+| `exception` | `AccountAlreadyClosedException`, `AccountHasBalanceException`, `AccountTypeAlreadyExistException`, `ClosureAccountBlockedException`, `ExpiredClosureCodeException`, `InvalidClosureCodeException`, `NoPendingClosureException` | Enforces active-type uniqueness, zero-balance/non-closed closure rules, and closure-code validation/lockouts. |
+| `model` | `Account`, `AccountSecurityState` | Account entity (9-digit account number, balance, `@Version` optimistic lock, `deposit`/`withdraw`/`closeAccount`) and closure security state. |
+| `model.enums` | `AccountStatus`, `AccountType` | Account statuses (`ACTIVE`, `CLOSED`) and types (`CHECKING`, `SAVING`). |
+| `repository` | `AccountRepository`, `AccountSecurityStateRepository` | User-scoped queries, account-number uniqueness checks, and pessimistic locks (`findByIdForUpdate`, `findByIdAndUserIdForUpdate`, `findAllByIdForUpdate`). |
+| `service` | `AccountRegistrationService`, `AccountService` | Account creation (handling `uk_account_user_type_active` conflicts), queries, and two-step closure flow. |
 
 ---
 
-## 6. `transaction` — Transações Financeiras
+## 6. `transaction` — Financial Transactions
 
-Executa movimentações financeiras com consistência transacional e consulta de histórico/extrato.
+Executes financial operations with transactional consistency and provides transaction history and paginated statements.
 
-| Subpacote | Classes | Responsabilidade |
+| Subpackage | Classes | Responsibility |
 |---|---|---|
-| `controller` | `TransactionController` | Endpoints sob `/api/transactions` (`deposit`, `withdraw`, `transfer/{accountId}`, detalhes e `statement/{accountId}`). |
-| `dto` | `DepositRequestDTO`, `TransactionResponseDTO`, `TransferFundRequestDTO`, `WithdrawRequestDTO` | Contratos de depósito, saque, transferência e representação de transações (com padronização de escala monetária para 2 casas). |
-| `exception` | `AccountNotActiveException`, `ConcurrentTransactionException`, `InsufficientBalanceException`, `InvalidDateRangeException`, `SameAccountTransferException` | Regras de status ativo, saldo suficiente, transferência para mesma conta, conflito concorrente e intervalo de datas no extrato. |
-| `model` | `Transaction` | Entidade imutável de registro financeiro (`fromAccountId`, `toAccountId`, `amount`, `currency`, `type`, `status`, `description`, `createdAt`). |
-| `model.enums` | `TransactionStatus`, `TransactionType` | Status (`PENDING`, `COMPLETED`, `FAILED`) e tipos (`DEPOSIT`, `WITHDRAWAL`, `TRANSFER`). |
-| `repository` | `TransactionRepository` | Persistência JPA, consulta de transação por participante e suporte a `JpaSpecificationExecutor`. |
-| `repository.specs` | `TransactionSpecification` | `Specification`s dinâmicas para filtragem de extrato por conta envolvida e intervalo de datas (`startDate`, `endDate`). |
-| `service` | `TransactionService` | Lógica transacional de depósito, saque, transferência (com lock ordenado por `id` para evitar deadlocks), detalhes e extrato paginado. |
+| `controller` | `TransactionController` | Endpoints under `/api/transactions` (`deposit`, `withdraw`, `transfer/{accountId}`, transaction details, and `statement/{accountId}`). |
+| `dto` | `DepositRequestDTO`, `TransactionResponseDTO`, `TransferFundRequestDTO`, `WithdrawRequestDTO` | Contracts for deposits, withdrawals, transfers, and transaction responses (normalizing monetary scale to 2 decimal places). |
+| `exception` | `AccountNotActiveException`, `ConcurrentTransactionException`, `InsufficientBalanceException`, `InvalidDateRangeException`, `SameAccountTransferException` | Business-rule exceptions for inactive accounts, insufficient funds, self-transfers, concurrency conflicts, and invalid statement date ranges. |
+| `model` | `Transaction` | Immutable financial record (`fromAccountId`, `toAccountId`, `amount`, `currency`, `type`, `status`, `description`, `createdAt`). |
+| `model.enums` | `TransactionStatus`, `TransactionType` | Transaction statuses (`PENDING`, `COMPLETED`, `FAILED`) and types (`DEPOSIT`, `WITHDRAWAL`, `TRANSFER`). |
+| `repository` | `TransactionRepository` | JPA persistence, participant-scoped lookup, and `JpaSpecificationExecutor` support. |
+| `repository.specs` | `TransactionSpecification` | Dynamic JPA `Specification` predicates for filtering statements by involved account and date range (`startDate`, `endDate`). |
+| `service` | `TransactionService` | Transactional deposit, withdrawal, transfer (deadlock-safe locking ordered by account `id`), details lookup, and paginated statement queries. |
