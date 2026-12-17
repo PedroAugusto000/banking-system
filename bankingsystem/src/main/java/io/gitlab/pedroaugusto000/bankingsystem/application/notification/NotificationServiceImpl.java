@@ -4,7 +4,7 @@ import io.gitlab.pedroaugusto000.bankingsystem.application.email.EmailService;
 import org.springframework.stereotype.Service;
 
 @Service
-public class NotificationServiceImpl implements NotificationService {
+public   class NotificationServiceImpl implements NotificationService {
 
     private final EmailService emailService;
 
