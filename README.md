@@ -86,6 +86,6 @@ The project aims to demonstrate the implementation of a structured and secure ba
 - API Contracts
   - [General](docs/api/general.md)
   - [Auth](docs/api/auth.md)
-  - [Users](docs/api/auth.md)
-  - [Accounts](docs/api/auth.md)
-  - [Transactions](docs/api/auth.md)
+  - [Users](docs/api/users.md)
+  - [Accounts](docs/api/accounts.md)
+  - [Transactions](docs/api/transactions.md)
