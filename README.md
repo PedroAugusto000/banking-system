@@ -28,6 +28,7 @@ The project aims to demonstrate the implementation of a structured and secure ba
 |--------------------|------------------------------------------------------------------|
 | Registration       | Create a new user account.                                       |
 | Account Activation | Activate newly registered users through an email verification code. |
+| Resend Activation Code | Resend an activation code to the user's email. |
 | Get Profile        | Retrieve the authenticated user's profile.                       |
 | Update Profile     | Update user profile information (currently supports name changes). |
 | Change Password    | Allow users to change their account password.                    |
@@ -78,7 +79,7 @@ The project aims to demonstrate the implementation of a structured and secure ba
 
 - [Roadmap](docs/ROADMAP.md)
 - [Database](docs/application/database.md)
-- [Sequence Diagrams](docs/application/sequence-diagram.md)
+- [Workflow Diagram](docs/application/workflow-diagram.md)
 - [Package Organization](docs/application/package.md)
 - [Infrastructure](docs/application/infrastructure.md)
 - [Authentication and Authorization](docs/application/authentication-and-authorization.md)
